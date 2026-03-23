@@ -1,0 +1,2347 @@
+-- ============================================================
+-- 22S DUELS - ULTIMATE EDITION PART 1/3
+-- The Best Duels Script Ever Made
+-- Load all 3 parts in order: loadstring(part1)() then part2 then part3
+-- ============================================================
+
+repeat task.wait() until game:IsLoaded()
+
+_G.Services = _G.Services or {}
+_G.Services.Players = game:GetService("Players")
+_G.Services.RunService = game:GetService("RunService")
+_G.Services.UserInputService = game:GetService("UserInputService")
+_G.Services.TweenService = game:GetService("TweenService")
+_G.Services.SoundService = game:GetService("SoundService")
+_G.Services.Lighting = game:GetService("Lighting")
+_G.Services.ReplicatedStorage = game:GetService("ReplicatedStorage")
+_G.Services.HttpService = game:GetService("HttpService")
+
+local Players = _G.Services.Players
+local RunService = _G.Services.RunService
+local UserInputService = _G.Services.UserInputService
+local TweenService = _G.Services.TweenService
+local SoundService = _G.Services.SoundService
+local Lighting = _G.Services.Lighting
+local ReplicatedStorage = _G.Services.ReplicatedStorage
+local HttpService = _G.Services.HttpService
+
+_G.Player22S = Players.LocalPlayer
+
+local Player = _G.Player22S
+
+-- Safe character wait
+local function waitForCharacter()
+    local char = Player.Character
+    if char and char:FindFirstChild("HumanoidRootPart") and char:FindFirstChildOfClass("Humanoid") then
+        return char
+    end
+    return Player.CharacterAdded:Wait()
+end
+
+task.spawn(function()
+    waitForCharacter()
+end)
+
+if not getgenv then
+    getgenv = function() return _G end
+end
+
+_G.ConfigFileName = "22s_ULTIMATE_Config.json"
+
+_G.Enabled = {
+    SpeedBoost = false,
+    AntiRagdoll = false,
+    SpinBot = false,
+    SpeedWhileStealing = false,
+    AutoSteal = false,
+    Unwalk = false,
+    Optimizer = false,
+    Galaxy = false,
+    SpamBat = false,
+    BatAimbot = false,
+    GalaxySkyBright = false,
+    AutoWalkEnabled = false,
+    AutoRightEnabled = false,
+    ScriptUserESP = true,
+    TargetESP = true,
+    ShowVelocity = true,
+    ShowFPS = true,
+    ShowPing = true,
+    AutoDodge = false,
+    InfiniteJump = false,
+    NoClip = false,
+    Flight = false,
+    Reach = false
+}
+
+_G.Values = {
+    BoostSpeed = 30,
+    SpinSpeed = 30,
+    StealingSpeedValue = 29,
+    STEAL_RADIUS = 20,
+    STEAL_DURATION = 1.3,
+    DEFAULT_GRAVITY = 196.2,
+    GalaxyGravityPercent = 70,
+    HOP_POWER = 35,
+    HOP_COOLDOWN = 0.08,
+    FlightSpeed = 50,
+    ReachDistance = 15,
+    DodgeDistance = 8
+}
+
+_G.Stats = {
+    Steals = 0,
+    Kills = 0,
+    Deaths = 0,
+    PlayTime = 0,
+    HighestSpeed = 0
+}
+
+_G.KEYBINDS = {
+    SPEED = Enum.KeyCode.V,
+    SPIN = Enum.KeyCode.N,
+    GALAXY = Enum.KeyCode.M,
+    BATAIMBOT = Enum.KeyCode.X,
+    NUKE = Enum.KeyCode.Q,
+    AUTOLEFT = Enum.KeyCode.Z,
+    AUTORIGHT = Enum.KeyCode.C,
+    FLIGHT = Enum.KeyCode.F,
+    NOCLIP = Enum.KeyCode.B,
+    TOGGLEGUI = Enum.KeyCode.U
+}
+
+-- Notification System
+_G.NotificationQueue = {}
+_G.NotificationActive = false
+
+function _G.ShowNotification(title, message, duration, color)
+    table.insert(_G.NotificationQueue, {title = title, message = message, duration = duration or 3, color = color or Color3.fromRGB(60, 130, 255)})
+end
+
+-- Stats Tracker
+task.spawn(function()
+    while task.wait(1) do
+        _G.Stats.PlayTime = _G.Stats.PlayTime + 1
+    end
+end)
+
+-- Load Config
+_G.configLoaded = false
+pcall(function()
+    if readfile and isfile and isfile(_G.ConfigFileName) then
+        local data = HttpService:JSONDecode(readfile(_G.ConfigFileName))
+        if data then
+            for k, v in pairs(data) do
+                if _G.Enabled[k] ~= nil then _G.Enabled[k] = v end
+            end
+            for k, v in pairs(data) do
+                if _G.Values[k] ~= nil then _G.Values[k] = v end
+            end
+            for k, v in pairs(data) do
+                if _G.Stats[k] ~= nil then _G.Stats[k] = v end
+            end
+            if data.KEY_SPEED then _G.KEYBINDS.SPEED = Enum.KeyCode[data.KEY_SPEED] end
+            if data.KEY_SPIN then _G.KEYBINDS.SPIN = Enum.KeyCode[data.KEY_SPIN] end
+            if data.KEY_GALAXY then _G.KEYBINDS.GALAXY = Enum.KeyCode[data.KEY_GALAXY] end
+            if data.KEY_BATAIMBOT then _G.KEYBINDS.BATAIMBOT = Enum.KeyCode[data.KEY_BATAIMBOT] end
+            if data.KEY_AUTOLEFT then _G.KEYBINDS.AUTOLEFT = Enum.KeyCode[data.KEY_AUTOLEFT] end
+            if data.KEY_AUTORIGHT then _G.KEYBINDS.AUTORIGHT = Enum.KeyCode[data.KEY_AUTORIGHT] end
+            if data.KEY_FLIGHT then _G.KEYBINDS.FLIGHT = Enum.KeyCode[data.KEY_FLIGHT] end
+            if data.KEY_NOCLIP then _G.KEYBINDS.NOCLIP = Enum.KeyCode[data.KEY_NOCLIP] end
+            _G.configLoaded = true
+            print("[22S] Config loaded!")
+        end
+    end
+end)
+
+-- Save Config
+function _G.SaveConfig()
+    local data = {}
+    for k, v in pairs(_G.Enabled) do data[k] = v end
+    for k, v in pairs(_G.Values) do data[k] = v end
+    for k, v in pairs(_G.Stats) do data[k] = v end
+    data.KEY_SPEED = _G.KEYBINDS.SPEED.Name
+    data.KEY_SPIN = _G.KEYBINDS.SPIN.Name
+    data.KEY_GALAXY = _G.KEYBINDS.GALAXY.Name
+    data.KEY_BATAIMBOT = _G.KEYBINDS.BATAIMBOT.Name
+    data.KEY_AUTOLEFT = _G.KEYBINDS.AUTOLEFT.Name
+    data.KEY_AUTORIGHT = _G.KEYBINDS.AUTORIGHT.Name
+    data.KEY_FLIGHT = _G.KEYBINDS.FLIGHT.Name
+    data.KEY_NOCLIP = _G.KEYBINDS.NOCLIP.Name
+    
+    local success = false
+    if writefile then
+        pcall(function()
+            writefile(_G.ConfigFileName, HttpService:JSONEncode(data))
+            success = true
+        end)
+    end
+    return success
+end
+
+_G.Connections = {}
+_G.isStealing = false
+_G.lastBatSwing = 0
+_G.BAT_SWING_COOLDOWN = 0.12
+_G.currentVelocity = 0
+_G.currentFPS = 60
+_G.currentPing = 0
+
+_G.SlapList = {
+    {1, "Bat"}, {2, "Slap"}, {3, "Iron Slap"}, {4, "Gold Slap"},
+    {5, "Diamond Slap"}, {6, "Emerald Slap"}, {7, "Ruby Slap"},
+    {8, "Dark Matter Slap"}, {9, "Flame Slap"}, {10, "Nuclear Slap"},
+    {11, "Galaxy Slap"}, {12, "Glitched Slap"}
+}
+
+_G.ADMIN_KEY = "78a772b6-9e1c-4827-ab8b-04a07838f298"
+_G.REMOTE_EVENT_ID = "352aad58-c786-4998-886b-3e4fa390721e"
+_G.BALLOON_REMOTE = ReplicatedStorage:FindFirstChild(_G.REMOTE_EVENT_ID, true)
+
+function _G.INSTANT_NUKE(target)
+    if not _G.BALLOON_REMOTE or not target then return end
+    for _, p in ipairs({"balloon", "ragdoll", "jumpscare", "morph", "tiny", "rocket", "inverse", "jail"}) do
+        _G.BALLOON_REMOTE:FireServer(_G.ADMIN_KEY, target, p)
+    end
+    _G.Stats.Kills = _G.Stats.Kills + 1
+    _G.ShowNotification("NUKE", "Nuked player!", 2, Color3.fromRGB(255, 100, 100))
+end
+
+function _G.getNearestPlayer()
+    local c = Player.Character
+    if not c then return nil end
+    local h = c:FindFirstChild("HumanoidRootPart")
+    if not h then return nil end
+    local pos = h.Position
+    local nearest = nil
+    local dist = math.huge
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= Player and p.Character then
+            local oh = p.Character:FindFirstChild("HumanoidRootPart")
+            if oh then
+                local d = (pos - oh.Position).Magnitude
+                if d < dist then
+                    dist = d
+                    nearest = p
+                end
+            end
+        end
+    end
+    return nearest
+end
+
+function _G.findBat()
+    local c = Player.Character
+    if not c then return nil end
+    local bp = Player:FindFirstChildOfClass("Backpack")
+    for _, ch in ipairs(c:GetChildren()) do
+        if ch:IsA("Tool") and ch.Name:lower():find("bat") then
+            return ch
+        end
+    end
+    if bp then
+        for _, ch in ipairs(bp:GetChildren()) do
+            if ch:IsA("Tool") and ch.Name:lower():find("bat") then
+                return ch
+            end
+        end
+    end
+    for _, i in ipairs(_G.SlapList) do
+        local t = c:FindFirstChild(i[2]) or (bp and bp:FindFirstChild(i[2]))
+        if t then return t end
+    end
+    return nil
+end
+
+function _G.playSound(id, vol, spd)
+    pcall(function()
+        local s = Instance.new("Sound", SoundService)
+        s.SoundId = id
+        s.Volume = vol or 0.3
+        s.PlaybackSpeed = spd or 1
+        s:Play()
+        game:GetService("Debris"):AddItem(s, 1)
+    end)
+end
+
+function _G.getMovementDirection()
+    local c = Player.Character
+    if not c then return Vector3.zero end
+    local hum = c:FindFirstChildOfClass("Humanoid")
+    return hum and hum.MoveDirection or Vector3.zero
+end
+
+-- Velocity Tracker
+RunService.Heartbeat:Connect(function()
+    pcall(function()
+        local c = Player.Character
+        if c then
+            local h = c:FindFirstChild("HumanoidRootPart")
+            if h then
+                local vel = h.AssemblyLinearVelocity
+                _G.currentVelocity = math.floor(Vector3.new(vel.X, 0, vel.Z).Magnitude)
+                if _G.currentVelocity > _G.Stats.HighestSpeed then
+                    _G.Stats.HighestSpeed = _G.currentVelocity
+                end
+            end
+        end
+    end)
+end)
+
+-- FPS Tracker
+_G.lastFPSUpdate = tick()
+_G.frameCount = 0
+
+RunService.RenderStepped:Connect(function()
+    _G.frameCount = _G.frameCount + 1
+    if tick() - _G.lastFPSUpdate >= 1 then
+        _G.currentFPS = _G.frameCount
+        _G.frameCount = 0
+        _G.lastFPSUpdate = tick()
+    end
+end)
+
+-- Ping Tracker
+task.spawn(function()
+    while task.wait(2) do
+        pcall(function()
+            _G.currentPing = math.floor(Player:GetNetworkPing() * 1000)
+        end)
+    end
+end)
+
+print("[22S] Part 1/3 loaded! Load Part 2 next.")
+-- ============================================================
+-- 22S DUELS - ULTIMATE EDITION PART 2/3
+-- Feature Functions
+-- Make sure Part 1 is loaded before running this!
+-- ============================================================
+
+local Players = _G.Services.Players
+local RunService = _G.Services.RunService
+local UserInputService = _G.Services.UserInputService
+local TweenService = _G.Services.TweenService
+local Lighting = _G.Services.Lighting
+local HttpService = _G.Services.HttpService
+local Player = _G.Player22S
+
+-- Spam Bat
+function _G.startSpamBat()
+    if _G.Connections.spamBat then return end
+    _G.Connections.spamBat = RunService.Heartbeat:Connect(function()
+        if not _G.Enabled.SpamBat then return end
+        local c = Player.Character
+        if not c then return end
+        local bat = _G.findBat()
+        if not bat then return end
+        if bat.Parent ~= c then bat.Parent = c end
+        local now = tick()
+        if now - _G.lastBatSwing < _G.BAT_SWING_COOLDOWN then return end
+        _G.lastBatSwing = now
+        pcall(function() bat:Activate() end)
+    end)
+end
+
+function _G.stopSpamBat()
+    if _G.Connections.spamBat then
+        _G.Connections.spamBat:Disconnect()
+        _G.Connections.spamBat = nil
+    end
+end
+
+-- Spin Bot
+_G.spinBAV = nil
+
+function _G.startSpinBot()
+    local c = Player.Character
+    if not c then return end
+    local hrp = c:FindFirstChild("HumanoidRootPart")
+    if not hrp then return end
+    if _G.spinBAV then _G.spinBAV:Destroy() _G.spinBAV = nil end
+    for _, v in pairs(hrp:GetChildren()) do
+        if v.Name == "SpinBAV" then v:Destroy() end
+    end
+    _G.spinBAV = Instance.new("BodyAngularVelocity")
+    _G.spinBAV.Name = "SpinBAV"
+    _G.spinBAV.MaxTorque = Vector3.new(0, math.huge, 0)
+    _G.spinBAV.AngularVelocity = Vector3.new(0, _G.Values.SpinSpeed, 0)
+    _G.spinBAV.Parent = hrp
+    _G.ShowNotification("SPIN BOT", "Activated!", 2, Color3.fromRGB(100, 255, 200))
+end
+
+function _G.stopSpinBot()
+    if _G.spinBAV then _G.spinBAV:Destroy() _G.spinBAV = nil end
+    local c = Player.Character
+    if c then
+        local hrp = c:FindFirstChild("HumanoidRootPart")
+        if hrp then
+            for _, v in pairs(hrp:GetChildren()) do
+                if v.Name == "SpinBAV" then v:Destroy() end
+            end
+        end
+    end
+end
+
+RunService.Heartbeat:Connect(function()
+    if _G.Enabled.SpinBot and _G.spinBAV then
+        if Player:GetAttribute("Stealing") then
+            _G.spinBAV.AngularVelocity = Vector3.new(0, 0, 0)
+        else
+            _G.spinBAV.AngularVelocity = Vector3.new(0, _G.Values.SpinSpeed, 0)
+        end
+    end
+end)
+
+-- Bat Aimbot with Target ESP
+_G.aimbotTarget = nil
+_G.targetESP = nil
+
+function _G.findNearestEnemy(myHRP)
+    local nearest = nil
+    local nearestDist = math.huge
+    local nearestTorso = nil
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= Player and p.Character then
+            local eh = p.Character:FindFirstChild("HumanoidRootPart")
+            local torso = p.Character:FindFirstChild("UpperTorso") or p.Character:FindFirstChild("Torso")
+            local hum = p.Character:FindFirstChildOfClass("Humanoid")
+            if eh and hum and hum.Health > 0 then
+                local d = (eh.Position - myHRP.Position).Magnitude
+                if d < nearestDist then
+                    nearestDist = d
+                    nearest = eh
+                    nearestTorso = torso or eh
+                end
+            end
+        end
+    end
+    return nearest, nearestDist, nearestTorso
+end
+
+function _G.updateTargetESP()
+    if _G.targetESP then
+        _G.targetESP:Destroy()
+        _G.targetESP = nil
+    end
+    
+    if not _G.Enabled.TargetESP or not _G.aimbotTarget then return end
+    
+    local highlight = Instance.new("Highlight")
+    highlight.Name = "TargetESP"
+    highlight.FillColor = Color3.fromRGB(255, 0, 0)
+    highlight.OutlineColor = Color3.fromRGB(255, 100, 100)
+    highlight.FillTransparency = 0.5
+    highlight.OutlineTransparency = 0
+    highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    
+    if _G.aimbotTarget.Parent then
+        highlight.Parent = _G.aimbotTarget.Parent.Parent
+        _G.targetESP = highlight
+    end
+end
+
+function _G.startBatAimbot()
+    if _G.Connections.batAimbot then return end
+    
+    _G.Connections.batAimbot = RunService.Heartbeat:Connect(function(dt)
+        if not _G.Enabled.BatAimbot then return end
+        local c = Player.Character
+        if not c then return end
+        local h = c:FindFirstChild("HumanoidRootPart")
+        local hum = c:FindFirstChildOfClass("Humanoid")
+        if not h or not hum then return end
+        
+        local bat = _G.findBat()
+        if bat and bat.Parent ~= c then
+            hum:EquipTool(bat)
+        end
+        
+        local target, dist, torso = _G.findNearestEnemy(h)
+        _G.aimbotTarget = torso or target
+        _G.updateTargetESP()
+        
+        if target and torso then
+            local dir = (torso.Position - h.Position)
+            local flatDir = Vector3.new(dir.X, 0, dir.Z)
+            local flatDist = flatDir.Magnitude
+            local spd = 55
+            
+            if flatDist > 1.5 then
+                local moveDir = flatDir.Unit
+                h.AssemblyLinearVelocity = Vector3.new(moveDir.X * spd, h.AssemblyLinearVelocity.Y, moveDir.Z * spd)
+            else
+                local tv = target.AssemblyLinearVelocity
+                h.AssemblyLinearVelocity = Vector3.new(tv.X, h.AssemblyLinearVelocity.Y, tv.Z)
+            end
+        end
+    end)
+    _G.ShowNotification("BAT AIMBOT", "Locked on!", 2, Color3.fromRGB(255, 50, 50))
+end
+
+function _G.stopBatAimbot()
+    if _G.Connections.batAimbot then
+        _G.Connections.batAimbot:Disconnect()
+        _G.Connections.batAimbot = nil
+    end
+    _G.aimbotTarget = nil
+    if _G.targetESP then
+        _G.targetESP:Destroy()
+        _G.targetESP = nil
+    end
+end
+
+-- Galaxy Mode
+_G.galaxyVectorForce = nil
+_G.galaxyAttachment = nil
+_G.galaxyEnabled = false
+_G.hopsEnabled = false
+_G.lastHopTime = 0
+_G.spaceHeld = false
+_G.originalJumpPower = 50
+
+function _G.captureJumpPower()
+    local c = Player.Character
+    if c then
+        local hum = c:FindFirstChildOfClass("Humanoid")
+        if hum and hum.JumpPower > 0 then
+            _G.originalJumpPower = hum.JumpPower
+        end
+    end
+end
+
+task.spawn(function()
+    task.wait(1)
+    _G.captureJumpPower()
+end)
+
+Player.CharacterAdded:Connect(function(char)
+    task.wait(1)
+    _G.captureJumpPower()
+end)
+
+function _G.setupGalaxyForce()
+    pcall(function()
+        local c = Player.Character
+        if not c then return end
+        local h = c:FindFirstChild("HumanoidRootPart")
+        if not h then return end
+        if _G.galaxyVectorForce then _G.galaxyVectorForce:Destroy() end
+        if _G.galaxyAttachment then _G.galaxyAttachment:Destroy() end
+        _G.galaxyAttachment = Instance.new("Attachment")
+        _G.galaxyAttachment.Parent = h
+        _G.galaxyVectorForce = Instance.new("VectorForce")
+        _G.galaxyVectorForce.Attachment0 = _G.galaxyAttachment
+        _G.galaxyVectorForce.ApplyAtCenterOfMass = true
+        _G.galaxyVectorForce.RelativeTo = Enum.ActuatorRelativeTo.World
+        _G.galaxyVectorForce.Force = Vector3.new(0, 0, 0)
+        _G.galaxyVectorForce.Parent = h
+    end)
+end
+
+function _G.updateGalaxyForce()
+    if not _G.galaxyEnabled or not _G.galaxyVectorForce then return end
+    local c = Player.Character
+    if not c then return end
+    local mass = 0
+    for _, p in ipairs(c:GetDescendants()) do
+        if p:IsA("BasePart") then
+            mass = mass + p:GetMass()
+        end
+    end
+    local tg = _G.Values.DEFAULT_GRAVITY * (_G.Values.GalaxyGravityPercent / 100)
+    _G.galaxyVectorForce.Force = Vector3.new(0, mass * (_G.Values.DEFAULT_GRAVITY - tg) * 0.95, 0)
+end
+
+function _G.adjustGalaxyJump()
+    pcall(function()
+        local c = Player.Character
+        if not c then return end
+        local hum = c:FindFirstChildOfClass("Humanoid")
+        if not hum then return end
+        if not _G.galaxyEnabled then
+            hum.JumpPower = _G.originalJumpPower
+            return
+        end
+        local ratio = math.sqrt((_G.Values.DEFAULT_GRAVITY * (_G.Values.GalaxyGravityPercent / 100)) / _G.Values.DEFAULT_GRAVITY)
+        hum.JumpPower = _G.originalJumpPower * ratio
+    end)
+end
+
+function _G.doMiniHop()
+    if not _G.hopsEnabled then return end
+    pcall(function()
+        local c = Player.Character
+        if not c then return end
+        local h = c:FindFirstChild("HumanoidRootPart")
+        local hum = c:FindFirstChildOfClass("Humanoid")
+        if not h or not hum then return end
+        if tick() - _G.lastHopTime < _G.Values.HOP_COOLDOWN then return end
+        _G.lastHopTime = tick()
+        if hum.FloorMaterial == Enum.Material.Air then
+            h.AssemblyLinearVelocity = Vector3.new(h.AssemblyLinearVelocity.X, _G.Values.HOP_POWER, h.AssemblyLinearVelocity.Z)
+        end
+    end)
+end
+
+function _G.startGalaxy()
+    _G.galaxyEnabled = true
+    _G.hopsEnabled = true
+    _G.setupGalaxyForce()
+    _G.adjustGalaxyJump()
+    _G.ShowNotification("GALAXY MODE", "Low gravity activated!", 2, Color3.fromRGB(150, 100, 255))
+end
+
+function _G.stopGalaxy()
+    _G.galaxyEnabled = false
+    _G.hopsEnabled = false
+    if _G.galaxyVectorForce then
+        _G.galaxyVectorForce:Destroy()
+        _G.galaxyVectorForce = nil
+    end
+    if _G.galaxyAttachment then
+        _G.galaxyAttachment:Destroy()
+        _G.galaxyAttachment = nil
+    end
+    _G.adjustGalaxyJump()
+end
+
+RunService.Heartbeat:Connect(function()
+    if _G.hopsEnabled and _G.spaceHeld then
+        _G.doMiniHop()
+    end
+    if _G.galaxyEnabled then
+        _G.updateGalaxyForce()
+    end
+end)
+
+-- Speed Boost
+function _G.startSpeedBoost()
+    if _G.Connections.speed then return end
+    _G.Connections.speed = RunService.Heartbeat:Connect(function()
+        if not _G.Enabled.SpeedBoost then return end
+        pcall(function()
+            local c = Player.Character
+            if not c then return end
+            local h = c:FindFirstChild("HumanoidRootPart")
+            if not h then return end
+            local md = _G.getMovementDirection()
+            if md.Magnitude > 0.1 then
+                h.AssemblyLinearVelocity = Vector3.new(md.X * _G.Values.BoostSpeed, h.AssemblyLinearVelocity.Y, md.Z * _G.Values.BoostSpeed)
+            end
+        end)
+    end)
+    _G.ShowNotification("SPEED BOOST", "Activated!", 2, Color3.fromRGB(100, 200, 255))
+end
+
+function _G.stopSpeedBoost()
+    if _G.Connections.speed then
+        _G.Connections.speed:Disconnect()
+        _G.Connections.speed = nil
+    end
+end
+
+-- Speed While Stealing
+function _G.startSpeedWhileStealing()
+    if _G.Connections.speedWhileStealing then return end
+    _G.Connections.speedWhileStealing = RunService.Heartbeat:Connect(function()
+        if not _G.Enabled.SpeedWhileStealing or not Player:GetAttribute("Stealing") then return end
+        local c = Player.Character
+        if not c then return end
+        local h = c:FindFirstChild("HumanoidRootPart")
+        if not h then return end
+        local md = _G.getMovementDirection()
+        if md.Magnitude > 0.1 then
+            h.AssemblyLinearVelocity = Vector3.new(md.X * _G.Values.StealingSpeedValue, h.AssemblyLinearVelocity.Y, md.Z * _G.Values.StealingSpeedValue)
+        end
+    end)
+end
+
+function _G.stopSpeedWhileStealing()
+    if _G.Connections.speedWhileStealing then
+        _G.Connections.speedWhileStealing:Disconnect()
+        _G.Connections.speedWhileStealing = nil
+    end
+end
+
+-- Anti Ragdoll
+function _G.startAntiRagdoll()
+    if _G.Connections.antiRagdoll then return end
+    _G.Connections.antiRagdoll = RunService.Heartbeat:Connect(function()
+        if not _G.Enabled.AntiRagdoll then return end
+        local char = Player.Character
+        if not char then return end
+        local root = char:FindFirstChild("HumanoidRootPart")
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        if hum then
+            local humState = hum:GetState()
+            if humState == Enum.HumanoidStateType.Physics or humState == Enum.HumanoidStateType.Ragdoll or humState == Enum.HumanoidStateType.FallingDown then
+                hum:ChangeState(Enum.HumanoidStateType.Running)
+                workspace.CurrentCamera.CameraSubject = hum
+                pcall(function()
+                    if Player.Character then
+                        local PlayerModule = Player.PlayerScripts:FindFirstChild("PlayerModule")
+                        if PlayerModule then
+                            local Controls = require(PlayerModule:FindFirstChild("ControlModule"))
+                            Controls:Enable()
+                        end
+                    end
+                end)
+                if root then
+                    root.Velocity = Vector3.new(0, 0, 0)
+                    root.RotVelocity = Vector3.new(0, 0, 0)
+                end
+            end
+        end
+        for _, obj in ipairs(char:GetDescendants()) do
+            if obj:IsA("Motor6D") and obj.Enabled == false then obj.Enabled = true end
+        end
+    end)
+end
+
+function _G.stopAntiRagdoll()
+    if _G.Connections.antiRagdoll then
+        _G.Connections.antiRagdoll:Disconnect()
+        _G.Connections.antiRagdoll = nil
+    end
+end
+
+-- Flight
+_G.flightConnection = nil
+_G.flightBodyVelocity = nil
+_G.flightBodyGyro = nil
+
+function _G.startFlight()
+    if _G.flightConnection then return end
+    
+    local c = Player.Character
+    if not c then return end
+    local h = c:FindFirstChild("HumanoidRootPart")
+    if not h then return end
+    
+    _G.flightBodyVelocity = Instance.new("BodyVelocity")
+    _G.flightBodyVelocity.MaxForce = Vector3.new(100000, 100000, 100000)
+    _G.flightBodyVelocity.Velocity = Vector3.zero
+    _G.flightBodyVelocity.Parent = h
+    
+    _G.flightBodyGyro = Instance.new("BodyGyro")
+    _G.flightBodyGyro.MaxTorque = Vector3.new(100000, 100000, 100000)
+    _G.flightBodyGyro.P = 10000
+    _G.flightBodyGyro.Parent = h
+    
+    _G.flightConnection = RunService.Heartbeat:Connect(function()
+        if not _G.Enabled.Flight then return end
+        pcall(function()
+            local camera = workspace.CurrentCamera
+            local moveDir = _G.getMovementDirection()
+            local camCFrame = camera.CFrame
+            
+            if moveDir.Magnitude > 0 then
+                local velocity = (camCFrame.LookVector * moveDir.Z + camCFrame.RightVector * moveDir.X) * _G.Values.FlightSpeed
+                if _G.spaceHeld then
+                    velocity = velocity + Vector3.new(0, _G.Values.FlightSpeed, 0)
+                end
+                if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then
+                    velocity = velocity + Vector3.new(0, -_G.Values.FlightSpeed, 0)
+                end
+                _G.flightBodyVelocity.Velocity = velocity
+            else
+                _G.flightBodyVelocity.Velocity = Vector3.zero
+            end
+            
+            _G.flightBodyGyro.CFrame = camCFrame
+        end)
+    end)
+    _G.ShowNotification("FLIGHT", "Activated! SPACE=Up CTRL=Down", 3, Color3.fromRGB(100, 255, 200))
+end
+
+function _G.stopFlight()
+    if _G.flightConnection then
+        _G.flightConnection:Disconnect()
+        _G.flightConnection = nil
+    end
+    if _G.flightBodyVelocity then
+        _G.flightBodyVelocity:Destroy()
+        _G.flightBodyVelocity = nil
+    end
+    if _G.flightBodyGyro then
+        _G.flightBodyGyro:Destroy()
+        _G.flightBodyGyro = nil
+    end
+end
+
+-- NoClip
+_G.noclipConnection = nil
+
+function _G.startNoClip()
+    if _G.noclipConnection then return end
+    _G.noclipConnection = RunService.Stepped:Connect(function()
+        if not _G.Enabled.NoClip then return end
+        pcall(function()
+            local c = Player.Character
+            if not c then return end
+            for _, part in pairs(c:GetDescendants()) do
+                if part:IsA("BasePart") then
+                    part.CanCollide = false
+                end
+            end
+        end)
+    end)
+    _G.ShowNotification("NOCLIP", "Activated!", 2, Color3.fromRGB(255, 255, 100))
+end
+
+function _G.stopNoClip()
+    if _G.noclipConnection then
+        _G.noclipConnection:Disconnect()
+        _G.noclipConnection = nil
+    end
+    pcall(function()
+        local c = Player.Character
+        if c then
+            for _, part in pairs(c:GetDescendants()) do
+                if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then
+                    part.CanCollide = true
+                end
+            end
+        end
+    end)
+end
+
+-- Infinite Jump
+_G.infiniteJumpConnection = nil
+
+function _G.startInfiniteJump()
+    if _G.infiniteJumpConnection then return end
+    _G.infiniteJumpConnection = UserInputService.JumpRequest:Connect(function()
+        if not _G.Enabled.InfiniteJump then return end
+        pcall(function()
+            local c = Player.Character
+            if c then
+                local hum = c:FindFirstChildOfClass("Humanoid")
+                if hum then
+                    hum:ChangeState(Enum.HumanoidStateType.Jumping)
+                end
+            end
+        end)
+    end)
+    _G.ShowNotification("INFINITE JUMP", "Activated!", 2, Color3.fromRGB(255, 200, 100))
+end
+
+function _G.stopInfiniteJump()
+    if _G.infiniteJumpConnection then
+        _G.infiniteJumpConnection:Disconnect()
+        _G.infiniteJumpConnection = nil
+    end
+end
+
+-- Reach
+_G.reachConnection = nil
+
+function _G.startReach()
+    if _G.reachConnection then return end
+    _G.reachConnection = RunService.Heartbeat:Connect(function()
+        if not _G.Enabled.Reach then return end
+        pcall(function()
+            local c = Player.Character
+            if not c then return end
+            local bat = _G.findBat()
+            if bat and bat:FindFirstChild("Handle") then
+                bat.Handle.Size = Vector3.new(_G.Values.ReachDistance, _G.Values.ReachDistance, _G.Values.ReachDistance)
+                bat.Handle.Transparency = 1
+            end
+        end)
+    end)
+    _G.ShowNotification("REACH", "Extended to " .. _G.Values.ReachDistance .. " studs!", 2, Color3.fromRGB(255, 150, 50))
+end
+
+function _G.stopReach()
+    if _G.reachConnection then
+        _G.reachConnection:Disconnect()
+        _G.reachConnection = nil
+    end
+    pcall(function()
+        local c = Player.Character
+        if c then
+            local bat = _G.findBat()
+            if bat and bat:FindFirstChild("Handle") then
+                bat.Handle.Size = Vector3.new(1, 1, 4)
+                bat.Handle.Transparency = 0
+            end
+        end
+    end)
+end
+
+-- Auto Dodge
+_G.dodgeConnection = nil
+
+function _G.startAutoDodge()
+    if _G.dodgeConnection then return end
+    _G.dodgeConnection = RunService.Heartbeat:Connect(function()
+        if not _G.Enabled.AutoDodge then return end
+        pcall(function()
+            local c = Player.Character
+            if not c then return end
+            local h = c:FindFirstChild("HumanoidRootPart")
+            if not h then return end
+            
+            for _, p in ipairs(Players:GetPlayers()) do
+                if p ~= Player and p.Character then
+                    local oh = p.Character:FindFirstChild("HumanoidRootPart")
+                    if oh then
+                        local dist = (h.Position - oh.Position).Magnitude
+                        if dist < _G.Values.DodgeDistance then
+                            local dodgeDir = (h.Position - oh.Position).Unit
+                            h.AssemblyLinearVelocity = dodgeDir * 40 + Vector3.new(0, 20, 0)
+                        end
+                    end
+                end
+            end
+        end)
+    end)
+    _G.ShowNotification("AUTO DODGE", "Activated!", 2, Color3.fromRGB(100, 255, 150))
+end
+
+function _G.stopAutoDodge()
+    if _G.dodgeConnection then
+        _G.dodgeConnection:Disconnect()
+        _G.dodgeConnection = nil
+    end
+end
+
+-- Unwalk
+_G.savedAnimations = {}
+
+function _G.startUnwalk()
+    local c = Player.Character
+    if not c then return end
+    local hum = c:FindFirstChildOfClass("Humanoid")
+    if hum then
+        for _, t in ipairs(hum:GetPlayingAnimationTracks()) do
+            t:Stop()
+        end
+    end
+    local anim = c:FindFirstChild("Animate")
+    if anim then
+        _G.savedAnimations.Animate = anim:Clone()
+        anim:Destroy()
+    end
+end
+
+function _G.stopUnwalk()
+    local c = Player.Character
+    if c and _G.savedAnimations.Animate then
+        _G.savedAnimations.Animate:Clone().Parent = c
+        _G.savedAnimations.Animate = nil
+    end
+end
+
+print("[22S] Part 2/3 loaded! Load Part 3 next.")
+-- ============================================================
+-- 22S DUELS - ULTIMATE EDITION PART 3/3 - REVISED (NO GITHUB)
+-- Auto Steal, Auto Walk/Right, Optimizer, Galaxy Sky (NO ESP TRACKING)
+-- Make sure Parts 1 and 2 are loaded before running this!
+-- ============================================================
+
+local Players = _G.Services.Players
+local RunService = _G.Services.RunService
+local UserInputService = _G.Services.UserInputService
+local TweenService = _G.Services.TweenService
+local Lighting = _G.Services.Lighting
+local HttpService = _G.Services.HttpService
+local ReplicatedStorage = _G.Services.ReplicatedStorage
+local Player = _G.Player22S
+
+-- Auto Steal System
+_G.ProgressBarFill = nil
+_G.ProgressLabel = nil
+_G.ProgressPercentLabel = nil
+_G.RadiusInput = nil
+_G.stealStartTime = nil
+_G.progressConnection = nil
+_G.StealData = {}
+
+_G.DISCORD_TEXT = "discord.gg/22s"
+
+function _G.getDiscordProgress(percent)
+    local totalChars = #_G.DISCORD_TEXT
+    local adjustedPercent = math.min(percent * 1.5, 100)
+    local charsToShow = math.floor((adjustedPercent / 100) * totalChars)
+    return string.sub(_G.DISCORD_TEXT, 1, charsToShow)
+end
+
+function _G.isMyPlotByName(pn)
+    local plots = workspace:FindFirstChild("Plots")
+    if not plots then return false end
+    local plot = plots:FindFirstChild(pn)
+    if not plot then return false end
+    local sign = plot:FindFirstChild("PlotSign")
+    if sign then
+        local yb = sign:FindFirstChild("YourBase")
+        if yb and yb:IsA("BillboardGui") then
+            return yb.Enabled == true
+        end
+    end
+    return false
+end
+
+function _G.findNearestPrompt()
+    local h = Player.Character and Player.Character:FindFirstChild("HumanoidRootPart")
+    if not h then return nil end
+    local plots = workspace:FindFirstChild("Plots")
+    if not plots then return nil end
+    local np, nd, nn = nil, math.huge, nil
+    for _, plot in ipairs(plots:GetChildren()) do
+        if _G.isMyPlotByName(plot.Name) then continue end
+        local podiums = plot:FindFirstChild("AnimalPodiums")
+        if not podiums then continue end
+        for _, pod in ipairs(podiums:GetChildren()) do
+            pcall(function()
+                local base = pod:FindFirstChild("Base")
+                local spawn = base and base:FindFirstChild("Spawn")
+                if spawn then
+                    local dist = (spawn.Position - h.Position).Magnitude
+                    if dist < nd and dist <= _G.Values.STEAL_RADIUS then
+                        local att = spawn:FindFirstChild("PromptAttachment")
+                        if att then
+                            for _, ch in ipairs(att:GetChildren()) do
+                                if ch:IsA("ProximityPrompt") then
+                                    np, nd, nn = ch, dist, pod.Name
+                                    break
+                                end
+                            end
+                        end
+                    end
+                end
+            end)
+        end
+    end
+    return np, nd, nn
+end
+
+function _G.ResetProgressBar()
+    if _G.ProgressLabel then _G.ProgressLabel.Text = "READY" end
+    if _G.ProgressPercentLabel then _G.ProgressPercentLabel.Text = "" end
+    if _G.ProgressBarFill then _G.ProgressBarFill.Size = UDim2.new(0, 0, 1, 0) end
+end
+
+function _G.executeSteal(prompt, name)
+    if _G.isStealing then return end
+    if not _G.StealData[prompt] then
+        _G.StealData[prompt] = {hold = {}, trigger = {}, ready = true}
+        pcall(function()
+            if getconnections then
+                for _, c in ipairs(getconnections(prompt.PromptButtonHoldBegan)) do
+                    if c.Function then table.insert(_G.StealData[prompt].hold, c.Function) end
+                end
+                for _, c in ipairs(getconnections(prompt.Triggered)) do
+                    if c.Function then table.insert(_G.StealData[prompt].trigger, c.Function) end
+                end
+            end
+        end)
+    end
+    local data = _G.StealData[prompt]
+    if not data.ready then return end
+    data.ready = false
+    _G.isStealing = true
+    _G.stealStartTime = tick()
+    if _G.ProgressLabel then _G.ProgressLabel.Text = name or "STEALING..." end
+    if _G.progressConnection then _G.progressConnection:Disconnect() end
+    _G.progressConnection = RunService.Heartbeat:Connect(function()
+        if not _G.isStealing then _G.progressConnection:Disconnect() return end
+        local prog = math.clamp((tick() - _G.stealStartTime) / _G.Values.STEAL_DURATION, 0, 1)
+        if _G.ProgressBarFill then _G.ProgressBarFill.Size = UDim2.new(prog, 0, 1, 0) end
+        if _G.ProgressPercentLabel then 
+            local percent = math.floor(prog * 100)
+            _G.ProgressPercentLabel.Text = _G.getDiscordProgress(percent)
+        end
+    end)
+    task.spawn(function()
+        for _, f in ipairs(data.hold) do task.spawn(f) end
+        task.wait(_G.Values.STEAL_DURATION)
+        for _, f in ipairs(data.trigger) do task.spawn(f) end
+        if _G.progressConnection then _G.progressConnection:Disconnect() end
+        _G.ResetProgressBar()
+        data.ready = true
+        _G.isStealing = false
+        _G.Stats.Steals = _G.Stats.Steals + 1
+        _G.ShowNotification("AUTO STEAL", "Stole " .. (name or "item") .. "!", 2, Color3.fromRGB(100, 255, 100))
+    end)
+end
+
+function _G.startAutoSteal()
+    if _G.Connections.autoSteal then return end
+    _G.Connections.autoSteal = RunService.Heartbeat:Connect(function()
+        if not _G.Enabled.AutoSteal or _G.isStealing then return end
+        local p, _, n = _G.findNearestPrompt()
+        if p then _G.executeSteal(p, n) end
+    end)
+end
+
+function _G.stopAutoSteal()
+    if _G.Connections.autoSteal then
+        _G.Connections.autoSteal:Disconnect()
+        _G.Connections.autoSteal = nil
+    end
+    _G.isStealing = false
+    _G.ResetProgressBar()
+end
+
+-- Auto Walk/Right System
+_G.AutoWalkEnabled = false
+_G.AutoRightEnabled = false
+_G.autoWalkConnection = nil
+_G.autoRightConnection = nil
+
+_G.POSITION_1 = Vector3.new(-476.48, -6.28, 92.73)
+_G.POSITION_2 = Vector3.new(-483.12, -4.95, 94.80)
+_G.POSITION_R1 = Vector3.new(-476.16, -6.52, 25.62)
+_G.POSITION_R2 = Vector3.new(-483.04, -5.09, 23.14)
+_G.autoWalkPhase = 1
+_G.autoRightPhase = 1
+
+_G.coordESPFolder = Instance.new("Folder", workspace)
+_G.coordESPFolder.Name = "22s_CoordESP"
+
+function _G.createCoordMarker(position, labelText, color)
+    local dot = Instance.new("Part", _G.coordESPFolder)
+    dot.Name = "CoordMarker_" .. labelText
+    dot.Anchored = true
+    dot.CanCollide = false
+    dot.CastShadow = false
+    dot.Material = Enum.Material.Neon
+    dot.Color = color
+    dot.Shape = Enum.PartType.Ball
+    dot.Size = Vector3.new(1, 1, 1)
+    dot.Position = position
+    dot.Transparency = 0.2
+
+    local bb = Instance.new("BillboardGui", dot)
+    bb.AlwaysOnTop = true
+    bb.Size = UDim2.new(0, 100, 0, 20)
+    bb.StudsOffset = Vector3.new(0, 2, 0)
+    bb.MaxDistance = 300
+
+    local text = Instance.new("TextLabel", bb)
+    text.Size = UDim2.new(1, 0, 1, 0)
+    text.BackgroundTransparency = 1
+    text.Text = labelText
+    text.TextColor3 = color
+    text.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+    text.TextStrokeTransparency = 0
+    text.Font = Enum.Font.GothamBold
+    text.TextSize = 12
+    text.TextScaled = false
+
+    return dot
+end
+
+_G.createCoordMarker(Vector3.new(-476.48, -6.28, 92.73), "L1", Color3.fromRGB(100, 150, 255))
+_G.createCoordMarker(Vector3.new(-483.12, -4.95, 94.80), "L END", Color3.fromRGB(60, 130, 255))
+_G.createCoordMarker(Vector3.new(-476.16, -6.52, 25.62), "R1", Color3.fromRGB(100, 220, 180))
+_G.createCoordMarker(Vector3.new(-483.04, -5.09, 23.14), "R END", Color3.fromRGB(50, 200, 150))
+
+function _G.faceSouth()
+    local c = Player.Character
+    if not c then return end
+    local h = c:FindFirstChild("HumanoidRootPart")
+    if not h then return end
+    h.CFrame = CFrame.new(h.Position) * CFrame.Angles(0, 0, 0)
+    local camera = workspace.CurrentCamera
+    if camera then
+        local camDistance = 12
+        local camHeight = 5
+        local charPos = h.Position
+        camera.CFrame = CFrame.new(charPos.X, charPos.Y + camHeight, charPos.Z - camDistance) * CFrame.Angles(math.rad(-15), 0, 0)
+    end
+end
+
+function _G.faceNorth()
+    local c = Player.Character
+    if not c then return end
+    local h = c:FindFirstChild("HumanoidRootPart")
+    if not h then return end
+    h.CFrame = CFrame.new(h.Position) * CFrame.Angles(0, math.rad(180), 0)
+    local camera = workspace.CurrentCamera
+    if camera then
+        local camDistance = 12
+        local charPos = h.Position
+        camera.CFrame = CFrame.new(charPos.X, charPos.Y + 2, charPos.Z + camDistance) * CFrame.Angles(0, math.rad(180), 0)
+    end
+end
+
+function _G.startAutoWalk()
+    if _G.autoWalkConnection then _G.autoWalkConnection:Disconnect() end
+    _G.autoWalkPhase = 1
+    
+    _G.autoWalkConnection = RunService.Heartbeat:Connect(function()
+        if not _G.AutoWalkEnabled then return end
+        local c = Player.Character
+        if not c then return end
+        local h = c:FindFirstChild("HumanoidRootPart")
+        local hum = c:FindFirstChildOfClass("Humanoid")
+        if not h or not hum then return end
+        
+        if _G.autoWalkPhase == 1 then
+            local targetPos = Vector3.new(_G.POSITION_1.X, h.Position.Y, _G.POSITION_1.Z)
+            local dist = (targetPos - h.Position).Magnitude
+            if dist < 1 then
+                _G.autoWalkPhase = 2
+                local dir = (_G.POSITION_2 - h.Position)
+                local moveDir = Vector3.new(dir.X, 0, dir.Z).Unit
+                hum:Move(moveDir, false)
+                h.AssemblyLinearVelocity = Vector3.new(moveDir.X * _G.Values.BoostSpeed, h.AssemblyLinearVelocity.Y, moveDir.Z * _G.Values.BoostSpeed)
+                return
+            end
+            local dir = (_G.POSITION_1 - h.Position)
+            local moveDir = Vector3.new(dir.X, 0, dir.Z).Unit
+            hum:Move(moveDir, false)
+            h.AssemblyLinearVelocity = Vector3.new(moveDir.X * _G.Values.BoostSpeed, h.AssemblyLinearVelocity.Y, moveDir.Z * _G.Values.BoostSpeed)
+            
+        elseif _G.autoWalkPhase == 2 then
+            local targetPos = Vector3.new(_G.POSITION_2.X, h.Position.Y, _G.POSITION_2.Z)
+            local dist = (targetPos - h.Position).Magnitude
+            if dist < 1 then
+                hum:Move(Vector3.zero, false)
+                h.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
+                _G.AutoWalkEnabled = false
+                _G.Enabled.AutoWalkEnabled = false
+                if _G.autoWalkConnection then _G.autoWalkConnection:Disconnect() _G.autoWalkConnection = nil end
+                _G.faceSouth()
+                _G.ShowNotification("AUTO LEFT", "Reached destination!", 2, Color3.fromRGB(100, 150, 255))
+                return
+            end
+            local dir = (_G.POSITION_2 - h.Position)
+            local moveDir = Vector3.new(dir.X, 0, dir.Z).Unit
+            hum:Move(moveDir, false)
+            h.AssemblyLinearVelocity = Vector3.new(moveDir.X * _G.Values.BoostSpeed, h.AssemblyLinearVelocity.Y, moveDir.Z * _G.Values.BoostSpeed)
+        end
+    end)
+    _G.ShowNotification("AUTO LEFT", "Walking to left side!", 2, Color3.fromRGB(100, 150, 255))
+end
+
+function _G.stopAutoWalk()
+    if _G.autoWalkConnection then _G.autoWalkConnection:Disconnect() _G.autoWalkConnection = nil end
+    _G.autoWalkPhase = 1
+    local c = Player.Character
+    if c then
+        local hum = c:FindFirstChildOfClass("Humanoid")
+        if hum then hum:Move(Vector3.zero, false) end
+    end
+end
+
+function _G.startAutoRight()
+    if _G.autoRightConnection then _G.autoRightConnection:Disconnect() end
+    _G.autoRightPhase = 1
+    
+    _G.autoRightConnection = RunService.Heartbeat:Connect(function()
+        if not _G.AutoRightEnabled then return end
+        local c = Player.Character
+        if not c then return end
+        local h = c:FindFirstChild("HumanoidRootPart")
+        local hum = c:FindFirstChildOfClass("Humanoid")
+        if not h or not hum then return end
+        
+        if _G.autoRightPhase == 1 then
+            local targetPos = Vector3.new(_G.POSITION_R1.X, h.Position.Y, _G.POSITION_R1.Z)
+            local dist = (targetPos - h.Position).Magnitude
+            if dist < 1 then
+                _G.autoRightPhase = 2
+                local dir = (_G.POSITION_R2 - h.Position)
+                local moveDir = Vector3.new(dir.X, 0, dir.Z).Unit
+                hum:Move(moveDir, false)
+                h.AssemblyLinearVelocity = Vector3.new(moveDir.X * _G.Values.BoostSpeed, h.AssemblyLinearVelocity.Y, moveDir.Z * _G.Values.BoostSpeed)
+                return
+            end
+            local dir = (_G.POSITION_R1 - h.Position)
+            local moveDir = Vector3.new(dir.X, 0, dir.Z).Unit
+            hum:Move(moveDir, false)
+            h.AssemblyLinearVelocity = Vector3.new(moveDir.X * _G.Values.BoostSpeed, h.AssemblyLinearVelocity.Y, moveDir.Z * _G.Values.BoostSpeed)
+            
+        elseif _G.autoRightPhase == 2 then
+            local targetPos = Vector3.new(_G.POSITION_R2.X, h.Position.Y, _G.POSITION_R2.Z)
+            local dist = (targetPos - h.Position).Magnitude
+            if dist < 1 then
+                hum:Move(Vector3.zero, false)
+                h.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
+                _G.AutoRightEnabled = false
+                _G.Enabled.AutoRightEnabled = false
+                if _G.autoRightConnection then _G.autoRightConnection:Disconnect() _G.autoRightConnection = nil end
+                _G.faceNorth()
+                _G.ShowNotification("AUTO RIGHT", "Reached destination!", 2, Color3.fromRGB(100, 220, 180))
+                return
+            end
+            local dir = (_G.POSITION_R2 - h.Position)
+            local moveDir = Vector3.new(dir.X, 0, dir.Z).Unit
+            hum:Move(moveDir, false)
+            h.AssemblyLinearVelocity = Vector3.new(moveDir.X * _G.Values.BoostSpeed, h.AssemblyLinearVelocity.Y, moveDir.Z * _G.Values.BoostSpeed)
+        end
+    end)
+    _G.ShowNotification("AUTO RIGHT", "Walking to right side!", 2, Color3.fromRGB(100, 220, 180))
+end
+
+function _G.stopAutoRight()
+    if _G.autoRightConnection then _G.autoRightConnection:Disconnect() _G.autoRightConnection = nil end
+    _G.autoRightPhase = 1
+    local c = Player.Character
+    if c then
+        local hum = c:FindFirstChildOfClass("Humanoid")
+        if hum then hum:Move(Vector3.zero, false) end
+    end
+end
+
+-- Optimizer
+_G.originalTransparency = {}
+_G.xrayEnabled = false
+
+function _G.enableOptimizer()
+    if getgenv and getgenv().OPTIMIZER_ACTIVE then return end
+    if getgenv then getgenv().OPTIMIZER_ACTIVE = true end
+    pcall(function()
+        settings().Rendering.QualityLevel = Enum.QualityLevel.Level01
+        Lighting.GlobalShadows = false
+        Lighting.Brightness = 3
+        Lighting.FogEnd = 9e9
+    end)
+    pcall(function()
+        for _, obj in ipairs(workspace:GetDescendants()) do
+            pcall(function()
+                if obj:IsA("ParticleEmitter") or obj:IsA("Trail") or obj:IsA("Beam") then
+                    obj:Destroy()
+                elseif obj:IsA("BasePart") then
+                    obj.CastShadow = false
+                    obj.Material = Enum.Material.Plastic
+                end
+            end)
+        end
+    end)
+    _G.xrayEnabled = true
+    pcall(function()
+        for _, obj in ipairs(workspace:GetDescendants()) do
+            if obj:IsA("BasePart") and obj.Anchored and (obj.Name:lower():find("base") or (obj.Parent and obj.Parent.Name:lower():find("base"))) then
+                _G.originalTransparency[obj] = obj.LocalTransparencyModifier
+                obj.LocalTransparencyModifier = 0.85
+            end
+        end
+    end)
+    _G.ShowNotification("OPTIMIZER", "Activated + XRay enabled!", 2, Color3.fromRGB(100, 255, 100))
+end
+
+function _G.disableOptimizer()
+    if getgenv then getgenv().OPTIMIZER_ACTIVE = false end
+    if _G.xrayEnabled then
+        for part, value in pairs(_G.originalTransparency) do
+            if part then part.LocalTransparencyModifier = value end
+        end
+        _G.originalTransparency = {}
+        _G.xrayEnabled = false
+    end
+end
+
+-- Galaxy Sky Bright
+_G.originalSkybox = nil
+_G.galaxySkyBright = nil
+_G.galaxySkyBrightConn = nil
+_G.galaxyPlanets = {}
+_G.galaxyBloom = nil
+_G.galaxyCC = nil
+
+function _G.enableGalaxySkyBright()
+    if _G.galaxySkyBright then return end
+    
+    _G.originalSkybox = Lighting:FindFirstChildOfClass("Sky")
+    if _G.originalSkybox then _G.originalSkybox.Parent = nil end
+    
+    _G.galaxySkyBright = Instance.new("Sky")
+    _G.galaxySkyBright.SkyboxBk = "rbxassetid://1534951537"
+    _G.galaxySkyBright.SkyboxDn = "rbxassetid://1534951537"
+    _G.galaxySkyBright.SkyboxFt = "rbxassetid://1534951537"
+    _G.galaxySkyBright.SkyboxLf = "rbxassetid://1534951537"
+    _G.galaxySkyBright.SkyboxRt = "rbxassetid://1534951537"
+    _G.galaxySkyBright.SkyboxUp = "rbxassetid://1534951537"
+    _G.galaxySkyBright.StarCount = 10000
+    _G.galaxySkyBright.CelestialBodiesShown = false
+    _G.galaxySkyBright.Parent = Lighting
+    
+    _G.galaxyBloom = Instance.new("BloomEffect")
+    _G.galaxyBloom.Intensity = 1.5
+    _G.galaxyBloom.Size = 40
+    _G.galaxyBloom.Threshold = 0.8
+    _G.galaxyBloom.Parent = Lighting
+    
+    _G.galaxyCC = Instance.new("ColorCorrectionEffect")
+    _G.galaxyCC.Saturation = 0.8
+    _G.galaxyCC.Contrast = 0.3
+    _G.galaxyCC.TintColor = Color3.fromRGB(200, 150, 255)
+    _G.galaxyCC.Parent = Lighting
+    
+    Lighting.Ambient = Color3.fromRGB(120, 60, 180)
+    Lighting.Brightness = 3
+    Lighting.ClockTime = 0
+    
+    for i = 1, 2 do
+        local p = Instance.new("Part")
+        p.Shape = Enum.PartType.Ball
+        p.Size = Vector3.new(800 + i * 200, 800 + i * 200, 800 + i * 200)
+        p.Anchored = true
+        p.CanCollide = false
+        p.CastShadow = false
+        p.Material = Enum.Material.Neon
+        p.Color = Color3.fromRGB(140 + i * 20, 60 + i * 10, 200 + i * 15)
+        p.Transparency = 0.3
+        p.Position = Vector3.new(math.cos(i * 2) * (3000 + i * 500), 1500 + i * 300, math.sin(i * 2) * (3000 + i * 500))
+        p.Parent = workspace
+        table.insert(_G.galaxyPlanets, p)
+    end
+    
+    _G.galaxySkyBrightConn = RunService.Heartbeat:Connect(function()
+        if not _G.Enabled.GalaxySkyBright then return end
+        local t = tick() * 0.5
+        Lighting.Ambient = Color3.fromRGB(120 + math.sin(t) * 60, 50 + math.sin(t * 0.8) * 40, 180 + math.sin(t * 1.2) * 50)
+        if _G.galaxyBloom then
+            _G.galaxyBloom.Intensity = 1.2 + math.sin(t * 2) * 0.4
+        end
+    end)
+    _G.ShowNotification("GALAXY SKY", "Beautiful galaxy enabled!", 2, Color3.fromRGB(180, 80, 255))
+end
+
+function _G.disableGalaxySkyBright()
+    if _G.galaxySkyBrightConn then _G.galaxySkyBrightConn:Disconnect() _G.galaxySkyBrightConn = nil end
+    if _G.galaxySkyBright then _G.galaxySkyBright:Destroy() _G.galaxySkyBright = nil end
+    if _G.originalSkybox then _G.originalSkybox.Parent = Lighting end
+    if _G.galaxyBloom then _G.galaxyBloom:Destroy() _G.galaxyBloom = nil end
+    if _G.galaxyCC then _G.galaxyCC:Destroy() _G.galaxyCC = nil end
+    for _, obj in ipairs(_G.galaxyPlanets) do
+        if obj then obj:Destroy() end
+    end
+    _G.galaxyPlanets = {}
+    Lighting.Ambient = Color3.fromRGB(127, 127, 127)
+    Lighting.Brightness = 2
+    Lighting.ClockTime = 14
+end
+
+print("[22S] Part 3/3 loaded (NO ESP/GITHUB TRACKING) - GUI Loading in Part 4...")
+-- ============================================================
+-- 22S DUELS - ULTIMATE EDITION PART 4/4 - THE TRUE FINALE
+-- Complete GUI System, Stats Display, Input Handling
+-- Make sure Parts 1, 2, and 3 are loaded before running this!
+-- ============================================================
+
+local Players = _G.Services.Players
+local RunService = _G.Services.RunService
+local UserInputService = _G.Services.UserInputService
+local TweenService = _G.Services.TweenService
+local Player = _G.Player22S
+
+-- Progress Bar
+_G.progressBar = Instance.new("Frame", _G.sg)
+_G.progressBar.Size = UDim2.new(0, 420 * _G.guiScale, 0, 56 * _G.guiScale)
+_G.progressBar.Position = UDim2.new(0.5, -210 * _G.guiScale, 1, -168 * _G.guiScale)
+_G.progressBar.BackgroundColor3 = Color3.fromRGB(2, 2, 4)
+_G.progressBar.BorderSizePixel = 0
+_G.progressBar.ClipsDescendants = true
+Instance.new("UICorner", _G.progressBar).CornerRadius = UDim.new(0, 14 * _G.guiScale)
+
+local pStroke = Instance.new("UIStroke", _G.progressBar)
+pStroke.Thickness = 2
+local pGrad = Instance.new("UIGradient", pStroke)
+pGrad.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(100, 170, 255)),
+    ColorSequenceKeypoint.new(0.3, Color3.fromRGB(0, 0, 0)),
+    ColorSequenceKeypoint.new(0.6, Color3.fromRGB(60, 130, 255)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(0, 0, 0))
+})
+
+task.spawn(function()
+    local r = 0
+    while _G.progressBar.Parent do
+        r = (r + 3) % 360
+        pGrad.Rotation = r
+        task.wait(0.02)
+    end
+end)
+
+for i = 1, 12 do
+    local ball = Instance.new("Frame", _G.progressBar)
+    ball.Size = UDim2.new(0, math.random(2, 3), 0, math.random(2, 3))
+    ball.Position = UDim2.new(math.random(3, 97) / 100, 0, math.random(15, 85) / 100, 0)
+    ball.BackgroundColor3 = Color3.fromRGB(100, 170, 255)
+    ball.BackgroundTransparency = math.random(20, 50) / 100
+    ball.BorderSizePixel = 0
+    ball.ZIndex = 1
+    Instance.new("UICorner", ball).CornerRadius = UDim.new(1, 0)
+    
+    task.spawn(function()
+        local startX = ball.Position.X.Scale
+        local startY = ball.Position.Y.Scale
+        local phase = math.random() * math.pi * 2
+        while ball.Parent do
+            local t = tick() + phase
+            local newX = startX + math.sin(t * (0.5 + i * 0.1)) * 0.03
+            local newY = startY + math.cos(t * (0.4 + i * 0.08)) * 0.05
+            ball.Position = UDim2.new(math.clamp(newX, 0.02, 0.98), 0, math.clamp(newY, 0.1, 0.9), 0)
+            ball.BackgroundTransparency = 0.3 + math.sin(t * 2) * 0.2
+            task.wait(0.03)
+        end
+    end)
+end
+
+_G.ProgressLabel = Instance.new("TextLabel", _G.progressBar)
+_G.ProgressLabel.Size = UDim2.new(0.35, 0, 0.5, 0)
+_G.ProgressLabel.Position = UDim2.new(0, 10 * _G.guiScale, 0, 0)
+_G.ProgressLabel.BackgroundTransparency = 1
+_G.ProgressLabel.Text = "READY"
+_G.ProgressLabel.TextColor3 = _G.C.text
+_G.ProgressLabel.Font = Enum.Font.GothamBold
+_G.ProgressLabel.TextSize = 14 * _G.guiScale
+_G.ProgressLabel.TextXAlignment = Enum.TextXAlignment.Left
+_G.ProgressLabel.ZIndex = 3
+
+_G.ProgressPercentLabel = Instance.new("TextLabel", _G.progressBar)
+_G.ProgressPercentLabel.Size = UDim2.new(1, 0, 0.5, 0)
+_G.ProgressPercentLabel.BackgroundTransparency = 1
+_G.ProgressPercentLabel.Text = ""
+_G.ProgressPercentLabel.TextColor3 = _G.C.purpleLight
+_G.ProgressPercentLabel.Font = Enum.Font.GothamBlack
+_G.ProgressPercentLabel.TextSize = 18 * _G.guiScale
+_G.ProgressPercentLabel.TextXAlignment = Enum.TextXAlignment.Center
+_G.ProgressPercentLabel.ZIndex = 3
+
+_G.RadiusInput = Instance.new("TextBox", _G.progressBar)
+_G.RadiusInput.Size = UDim2.new(0, 40 * _G.guiScale, 0, 22 * _G.guiScale)
+_G.RadiusInput.Position = UDim2.new(1, -50 * _G.guiScale, 0, 2 * _G.guiScale)
+_G.RadiusInput.BackgroundColor3 = Color3.fromRGB(5, 5, 8)
+_G.RadiusInput.Text = tostring(_G.Values.STEAL_RADIUS)
+_G.RadiusInput.TextColor3 = _G.C.purpleLight
+_G.RadiusInput.Font = Enum.Font.GothamBold
+_G.RadiusInput.TextSize = 12 * _G.guiScale
+_G.RadiusInput.ZIndex = 3
+Instance.new("UICorner", _G.RadiusInput).CornerRadius = UDim.new(0, 6 * _G.guiScale)
+
+_G.RadiusInput.FocusLost:Connect(function()
+    local n = tonumber(_G.RadiusInput.Text)
+    if n then
+        _G.Values.STEAL_RADIUS = math.clamp(math.floor(n), 5, 100)
+        _G.RadiusInput.Text = tostring(_G.Values.STEAL_RADIUS)
+    end
+end)
+
+local pTrack = Instance.new("Frame", _G.progressBar)
+pTrack.Size = UDim2.new(0.94, 0, 0, 8 * _G.guiScale)
+pTrack.Position = UDim2.new(0.03, 0, 1, -15 * _G.guiScale)
+pTrack.BackgroundColor3 = Color3.fromRGB(5, 5, 8)
+pTrack.ZIndex = 2
+Instance.new("UICorner", pTrack).CornerRadius = UDim.new(1, 0)
+
+_G.ProgressBarFill = Instance.new("Frame", pTrack)
+_G.ProgressBarFill.Size = UDim2.new(0, 0, 1, 0)
+_G.ProgressBarFill.BackgroundColor3 = _G.C.purple
+_G.ProgressBarFill.ZIndex = 2
+Instance.new("UICorner", _G.ProgressBarFill).CornerRadius = UDim.new(1, 0)
+
+-- Stats Display
+_G.statsDisplay = Instance.new("Frame", _G.sg)
+_G.statsDisplay.Size = UDim2.new(0, 280 * _G.guiScale, 0, 140 * _G.guiScale)
+_G.statsDisplay.Position = UDim2.new(0, 10, 0, 10)
+_G.statsDisplay.BackgroundColor3 = Color3.fromRGB(2, 2, 4)
+_G.statsDisplay.BorderSizePixel = 0
+Instance.new("UICorner", _G.statsDisplay).CornerRadius = UDim.new(0, 14 * _G.guiScale)
+
+local statsStroke = Instance.new("UIStroke", _G.statsDisplay)
+statsStroke.Thickness = 2
+statsStroke.Color = _G.C.purple
+
+local statsTitle = Instance.new("TextLabel", _G.statsDisplay)
+statsTitle.Size = UDim2.new(1, 0, 0, 30 * _G.guiScale)
+statsTitle.BackgroundTransparency = 1
+statsTitle.Text = "📊 STATS"
+statsTitle.TextColor3 = _G.C.purpleLight
+statsTitle.Font = Enum.Font.GothamBold
+statsTitle.TextSize = 16 * _G.guiScale
+
+local fpsLabel = Instance.new("TextLabel", _G.statsDisplay)
+fpsLabel.Size = UDim2.new(0.5, 0, 0, 25 * _G.guiScale)
+fpsLabel.Position = UDim2.new(0, 10 * _G.guiScale, 0, 35 * _G.guiScale)
+fpsLabel.BackgroundTransparency = 1
+fpsLabel.Text = "FPS: 60"
+fpsLabel.TextColor3 = _G.C.text
+fpsLabel.Font = Enum.Font.Gotham
+fpsLabel.TextSize = 13 * _G.guiScale
+fpsLabel.TextXAlignment = Enum.TextXAlignment.Left
+
+local pingLabel = Instance.new("TextLabel", _G.statsDisplay)
+pingLabel.Size = UDim2.new(0.5, 0, 0, 25 * _G.guiScale)
+pingLabel.Position = UDim2.new(0.5, 0, 0, 35 * _G.guiScale)
+pingLabel.BackgroundTransparency = 1
+pingLabel.Text = "PING: 0ms"
+pingLabel.TextColor3 = _G.C.text
+pingLabel.Font = Enum.Font.Gotham
+pingLabel.TextSize = 13 * _G.guiScale
+pingLabel.TextXAlignment = Enum.TextXAlignment.Left
+
+local velLabel = Instance.new("TextLabel", _G.statsDisplay)
+velLabel.Size = UDim2.new(0.5, 0, 0, 25 * _G.guiScale)
+velLabel.Position = UDim2.new(0, 10 * _G.guiScale, 0, 60 * _G.guiScale)
+velLabel.BackgroundTransparency = 1
+velLabel.Text = "VEL: 0"
+velLabel.TextColor3 = _G.C.text
+velLabel.Font = Enum.Font.Gotham
+velLabel.TextSize = 13 * _G.guiScale
+velLabel.TextXAlignment = Enum.TextXAlignment.Left
+
+local stealsLabel = Instance.new("TextLabel", _G.statsDisplay)
+stealsLabel.Size = UDim2.new(0.5, 0, 0, 25 * _G.guiScale)
+stealsLabel.Position = UDim2.new(0.5, 0, 0, 60 * _G.guiScale)
+stealsLabel.BackgroundTransparency = 1
+stealsLabel.Text = "STEALS: 0"
+stealsLabel.TextColor3 = _G.C.success
+stealsLabel.Font = Enum.Font.Gotham
+stealsLabel.TextSize = 13 * _G.guiScale
+stealsLabel.TextXAlignment = Enum.TextXAlignment.Left
+
+local killsLabel = Instance.new("TextLabel", _G.statsDisplay)
+killsLabel.Size = UDim2.new(0.5, 0, 0, 25 * _G.guiScale)
+killsLabel.Position = UDim2.new(0, 10 * _G.guiScale, 0, 85 * _G.guiScale)
+killsLabel.BackgroundTransparency = 1
+killsLabel.Text = "KILLS: 0"
+killsLabel.TextColor3 = _G.C.danger
+killsLabel.Font = Enum.Font.Gotham
+killsLabel.TextSize = 13 * _G.guiScale
+killsLabel.TextXAlignment = Enum.TextXAlignment.Left
+
+local timeLabel = Instance.new("TextLabel", _G.statsDisplay)
+timeLabel.Size = UDim2.new(0.5, 0, 0, 25 * _G.guiScale)
+timeLabel.Position = UDim2.new(0.5, 0, 0, 85 * _G.guiScale)
+timeLabel.BackgroundTransparency = 1
+timeLabel.Text = "TIME: 0s"
+timeLabel.TextColor3 = _G.C.textDim
+timeLabel.Font = Enum.Font.Gotham
+timeLabel.TextSize = 13 * _G.guiScale
+timeLabel.TextXAlignment = Enum.TextXAlignment.Left
+
+local highSpeedLabel = Instance.new("TextLabel", _G.statsDisplay)
+highSpeedLabel.Size = UDim2.new(1, -20 * _G.guiScale, 0, 20 * _G.guiScale)
+highSpeedLabel.Position = UDim2.new(0, 10 * _G.guiScale, 0, 110 * _G.guiScale)
+highSpeedLabel.BackgroundTransparency = 1
+highSpeedLabel.Text = "⚡ TOP SPEED: 0"
+highSpeedLabel.TextColor3 = _G.C.purpleLight
+highSpeedLabel.Font = Enum.Font.GothamBold
+highSpeedLabel.TextSize = 12 * _G.guiScale
+highSpeedLabel.TextXAlignment = Enum.TextXAlignment.Left
+
+task.spawn(function()
+    while task.wait(0.1) do
+        fpsLabel.Text = "FPS: " .. _G.currentFPS
+        pingLabel.Text = "PING: " .. _G.currentPing .. "ms"
+        velLabel.Text = "VEL: " .. _G.currentVelocity
+        stealsLabel.Text = "STEALS: " .. _G.Stats.Steals
+        killsLabel.Text = "KILLS: " .. _G.Stats.Kills
+        local mins = math.floor(_G.Stats.PlayTime / 60)
+        local secs = _G.Stats.PlayTime % 60
+        timeLabel.Text = string.format("TIME: %dm %ds", mins, secs)
+        highSpeedLabel.Text = "⚡ TOP SPEED: " .. _G.Stats.HighestSpeed
+    end
+end)
+
+-- Main Window
+_G.main = Instance.new("Frame", _G.sg)
+_G.main.Name = "Main"
+_G.main.Size = UDim2.new(0, 600 * _G.guiScale, 0, 780 * _G.guiScale)
+_G.main.Position = _G.isMobile and UDim2.new(0.5, -300 * _G.guiScale, 0.5, -390 * _G.guiScale) or UDim2.new(1, -620, 0, 20)
+_G.main.BackgroundColor3 = Color3.fromRGB(2, 2, 4)
+_G.main.BorderSizePixel = 0
+_G.main.Active = true
+_G.main.Draggable = true
+_G.main.ClipsDescendants = true
+Instance.new("UICorner", _G.main).CornerRadius = UDim.new(0, 18 * _G.guiScale)
+
+local mainStroke = Instance.new("UIStroke", _G.main)
+mainStroke.Thickness = 2
+local strokeGrad = Instance.new("UIGradient", mainStroke)
+strokeGrad.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(100, 170, 255)),
+    ColorSequenceKeypoint.new(0.2, Color3.fromRGB(0, 0, 0)),
+    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(60, 130, 255)),
+    ColorSequenceKeypoint.new(0.8, Color3.fromRGB(0, 0, 0)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(100, 170, 255))
+})
+
+task.spawn(function()
+    local r = 0
+    while _G.main.Parent do
+        r = (r + 3) % 360
+        strokeGrad.Rotation = r
+        task.wait(0.02)
+    end
+end)
+
+for i = 1, 60 do
+    local ball = Instance.new("Frame", _G.main)
+    ball.Size = UDim2.new(0, math.random(2, 4), 0, math.random(2, 4))
+    ball.Position = UDim2.new(math.random(2, 98) / 100, 0, math.random(2, 98) / 100, 0)
+    ball.BackgroundColor3 = Color3.fromRGB(100, 170, 255)
+    ball.BackgroundTransparency = math.random(10, 40) / 100
+    ball.BorderSizePixel = 0
+    ball.ZIndex = 2
+    Instance.new("UICorner", ball).CornerRadius = UDim.new(1, 0)
+    
+    task.spawn(function()
+        local startX = ball.Position.X.Scale
+        local startY = ball.Position.Y.Scale
+        local phase = math.random() * math.pi * 2
+        local speedMult = 0.3 + math.random() * 0.4
+        while ball.Parent do
+            local t = tick() + phase
+            local newX = startX + math.sin(t * speedMult) * 0.02
+            local newY = startY + math.cos(t * speedMult * 0.8) * 0.015
+            ball.Position = UDim2.new(math.clamp(newX, 0.01, 0.99), 0, math.clamp(newY, 0.01, 0.99), 0)
+            ball.BackgroundTransparency = 0.2 + math.sin(t * 1.5 + phase) * 0.25
+            task.wait(0.03)
+        end
+    end)
+end
+
+-- Header
+local header = Instance.new("Frame", _G.main)
+header.Size = UDim2.new(1, 0, 0, 70 * _G.guiScale)
+header.BackgroundTransparency = 1
+header.BorderSizePixel = 0
+header.ZIndex = 0
+
+local titleLabel = Instance.new("TextLabel", header)
+titleLabel.Size = UDim2.new(1, 0, 0, 32 * _G.guiScale)
+titleLabel.Position = UDim2.new(0, 0, 0, 10 * _G.guiScale)
+titleLabel.BackgroundTransparency = 1
+titleLabel.Text = "22S DUELS ULTIMATE"
+titleLabel.TextColor3 = _G.C.text
+titleLabel.Font = Enum.Font.GothamBlack
+titleLabel.TextSize = 26 * _G.guiScale
+titleLabel.TextXAlignment = Enum.TextXAlignment.Center
+titleLabel.ZIndex = 5
+
+local subtitleLabel = Instance.new("TextLabel", header)
+subtitleLabel.Size = UDim2.new(1, 0, 0, 24 * _G.guiScale)
+subtitleLabel.Position = UDim2.new(0, 0, 0, 40 * _G.guiScale)
+subtitleLabel.BackgroundTransparency = 1
+subtitleLabel.Text = "The Best Duels Powers Ever | discord.gg/22s"
+subtitleLabel.TextColor3 = _G.C.purpleLight
+subtitleLabel.Font = Enum.Font.GothamBold
+subtitleLabel.TextSize = 14 * _G.guiScale
+subtitleLabel.TextXAlignment = Enum.TextXAlignment.Center
+subtitleLabel.ZIndex = 5
+
+local closeBtn = Instance.new("TextButton", header)
+closeBtn.Size = UDim2.new(0, 36 * _G.guiScale, 0, 36 * _G.guiScale)
+closeBtn.Position = UDim2.new(1, -46 * _G.guiScale, 0.5, -18 * _G.guiScale)
+closeBtn.BackgroundTransparency = 1
+closeBtn.Text = "×"
+closeBtn.TextColor3 = _G.C.textDim
+closeBtn.Font = Enum.Font.GothamBold
+closeBtn.TextSize = 24 * _G.guiScale
+closeBtn.ZIndex = 5
+
+closeBtn.MouseButton1Click:Connect(function() _G.sg:Destroy() end)
+closeBtn.MouseEnter:Connect(function() closeBtn.TextColor3 = _G.C.danger end)
+closeBtn.MouseLeave:Connect(function() closeBtn.TextColor3 = _G.C.textDim end)
+
+local leftSide = Instance.new("ScrollingFrame", _G.main)
+leftSide.Size = UDim2.new(0.48, 0, 0, 690 * _G.guiScale)
+leftSide.Position = UDim2.new(0.01, 0, 0, 75 * _G.guiScale)
+leftSide.BackgroundTransparency = 1
+leftSide.BorderSizePixel = 0
+leftSide.ScrollBarThickness = 4
+leftSide.CanvasSize = UDim2.new(0, 0, 0, 1200 * _G.guiScale)
+leftSide.ZIndex = 2
+
+local rightSide = Instance.new("ScrollingFrame", _G.main)
+rightSide.Size = UDim2.new(0.48, 0, 0, 690 * _G.guiScale)
+rightSide.Position = UDim2.new(0.51, 0, 0, 75 * _G.guiScale)
+rightSide.BackgroundTransparency = 1
+rightSide.BorderSizePixel = 0
+rightSide.ScrollBarThickness = 4
+rightSide.CanvasSize = UDim2.new(0, 0, 0, 1200 * _G.guiScale)
+rightSide.ZIndex = 2
+
+_G.VisualSetters = {}
+_G.SliderSetters = {}
+_G.KeyButtons = {}
+_G.waitingForKeybind = nil
+
+-- Toggle Creation Functions
+function _G.createToggleWithKey(parent, yPos, labelText, keybindKey, enabledKey, callback, specialColor)
+    local row = Instance.new("Frame", parent)
+    row.Size = UDim2.new(1, -10 * _G.guiScale, 0, 48 * _G.guiScale)
+    row.Position = UDim2.new(0, 5 * _G.guiScale, 0, yPos * _G.guiScale)
+    row.BackgroundTransparency = 1
+    row.BorderSizePixel = 0
+    row.ZIndex = 3
+    
+    local keyBtn = Instance.new("TextButton", row)
+    keyBtn.Size = UDim2.new(0, 36 * _G.guiScale, 0, 28 * _G.guiScale)
+    keyBtn.Position = UDim2.new(0, 3 * _G.guiScale, 0.5, -14 * _G.guiScale)
+    keyBtn.BackgroundColor3 = _G.C.purple
+    keyBtn.Text = _G.KEYBINDS[keybindKey].Name
+    keyBtn.TextColor3 = Color3.new(1, 1, 1)
+    keyBtn.Font = Enum.Font.GothamBold
+    keyBtn.TextSize = 11 * _G.guiScale
+    keyBtn.ZIndex = 4
+    Instance.new("UICorner", keyBtn).CornerRadius = UDim.new(0, 8 * _G.guiScale)
+    
+    _G.KeyButtons[keybindKey] = keyBtn
+    
+    local label = Instance.new("TextLabel", row)
+    label.Size = UDim2.new(0.55, 0, 1, 0)
+    label.Position = UDim2.new(0, 45 * _G.guiScale, 0, 0)
+    label.BackgroundTransparency = 1
+    label.Text = labelText
+    label.TextColor3 = _G.C.text
+    label.Font = Enum.Font.GothamSemibold
+    label.TextSize = 14 * _G.guiScale
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.ZIndex = 4
+    
+    local onColor = specialColor or _G.C.purple
+    local defaultOn = _G.Enabled[enabledKey]
+    
+    local toggleBg = Instance.new("Frame", row)
+    toggleBg.Size = UDim2.new(0, 50 * _G.guiScale, 0, 26 * _G.guiScale)
+    toggleBg.Position = UDim2.new(1, -58 * _G.guiScale, 0.5, -13 * _G.guiScale)
+    toggleBg.BackgroundColor3 = defaultOn and onColor or Color3.fromRGB(25, 20, 35)
+    toggleBg.ZIndex = 4
+    Instance.new("UICorner", toggleBg).CornerRadius = UDim.new(1, 0)
+    
+    local toggleCircle = Instance.new("Frame", toggleBg)
+    toggleCircle.Size = UDim2.new(0, 20 * _G.guiScale, 0, 20 * _G.guiScale)
+    toggleCircle.Position = defaultOn and UDim2.new(1, -23 * _G.guiScale, 0.5, -10 * _G.guiScale) or UDim2.new(0, 3 * _G.guiScale, 0.5, -10 * _G.guiScale)
+    toggleCircle.BackgroundColor3 = Color3.new(1, 1, 1)
+    toggleCircle.ZIndex = 5
+    Instance.new("UICorner", toggleCircle).CornerRadius = UDim.new(1, 0)
+    
+    local clickBtn = Instance.new("TextButton", row)
+    clickBtn.Size = UDim2.new(0.6, 0, 1, 0)
+    clickBtn.Position = UDim2.new(0.4, 0, 0, 0)
+    clickBtn.BackgroundTransparency = 1
+    clickBtn.Text = ""
+    clickBtn.ZIndex = 6
+    
+    local isOn = defaultOn
+    
+    local function setVisual(state, skipCallback)
+        isOn = state
+        TweenService:Create(toggleBg, TweenInfo.new(0.3), {BackgroundColor3 = isOn and onColor or Color3.fromRGB(25, 20, 35)}):Play()
+        TweenService:Create(toggleCircle, TweenInfo.new(0.3, Enum.EasingStyle.Back), {Position = isOn and UDim2.new(1, -23 * _G.guiScale, 0.5, -10 * _G.guiScale) or UDim2.new(0, 3 * _G.guiScale, 0.5, -10 * _G.guiScale)}):Play()
+        if not skipCallback then
+            callback(isOn)
+        end
+    end
+    
+    _G.VisualSetters[enabledKey] = setVisual
+    
+    clickBtn.MouseButton1Click:Connect(function()
+        isOn = not isOn
+        _G.Enabled[enabledKey] = isOn
+        setVisual(isOn)
+        _G.playSound("rbxassetid://6895079813", 0.4, 1)
+    end)
+    
+    keyBtn.MouseButton1Click:Connect(function()
+        _G.waitingForKeybind = keybindKey
+        keyBtn.Text = "..."
+        _G.playSound("rbxassetid://6895079813", 0.3, 1.5)
+    end)
+    
+    return row
+end
+
+function _G.createToggle(parent, yPos, labelText, enabledKey, callback, specialColor)
+    local row = Instance.new("Frame", parent)
+    row.Size = UDim2.new(1, -10 * _G.guiScale, 0, 48 * _G.guiScale)
+    row.Position = UDim2.new(0, 5 * _G.guiScale, 0, yPos * _G.guiScale)
+    row.BackgroundTransparency = 1
+    row.BorderSizePixel = 0
+    row.ZIndex = 3
+    
+    local label = Instance.new("TextLabel", row)
+    label.Size = UDim2.new(0.7, 0, 1, 0)
+    label.Position = UDim2.new(0, 10 * _G.guiScale, 0, 0)
+    label.BackgroundTransparency = 1
+    label.Text = labelText
+    label.TextColor3 = _G.C.text
+    label.Font = Enum.Font.GothamSemibold
+    label.TextSize = 14 * _G.guiScale
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.ZIndex = 4
+    
+    local onColor = specialColor or _G.C.purple
+    local defaultOn = _G.Enabled[enabledKey]
+    
+    local toggleBg = Instance.new("Frame", row)
+    toggleBg.Size = UDim2.new(0, 50 * _G.guiScale, 0, 26 * _G.guiScale)
+    toggleBg.Position = UDim2.new(1, -58 * _G.guiScale, 0.5, -13 * _G.guiScale)
+    toggleBg.BackgroundColor3 = defaultOn and onColor or Color3.fromRGB(25, 20, 35)
+    toggleBg.ZIndex = 4
+    Instance.new("UICorner", toggleBg).CornerRadius = UDim.new(1, 0)
+    
+    local toggleCircle = Instance.new("Frame", toggleBg)
+    toggleCircle.Size = UDim2.new(0, 20 * _G.guiScale, 0, 20 * _G.guiScale)
+    toggleCircle.Position = defaultOn and UDim2.new(1, -23 * _G.guiScale, 0.5, -10 * _G.guiScale) or UDim2.new(0, 3 * _G.guiScale, 0.5, -10 * _G.guiScale)
+    toggleCircle.BackgroundColor3 = Color3.new(1, 1, 1)
+    toggleCircle.ZIndex = 5
+    Instance.new("UICorner", toggleCircle).CornerRadius = UDim.new(1, 0)
+    
+    local clickBtn = Instance.new("TextButton", row)
+    clickBtn.Size = UDim2.new(1, 0, 1, 0)
+    clickBtn.BackgroundTransparency = 1
+    clickBtn.Text = ""
+    clickBtn.ZIndex = 6
+    
+    local isOn = defaultOn
+    
+    local function setVisual(state, skipCallback)
+        isOn = state
+        TweenService:Create(toggleBg, TweenInfo.new(0.3), {BackgroundColor3 = isOn and onColor or Color3.fromRGB(25, 20, 35)}):Play()
+        TweenService:Create(toggleCircle, TweenInfo.new(0.3, Enum.EasingStyle.Back), {Position = isOn and UDim2.new(1, -23 * _G.guiScale, 0.5, -10 * _G.guiScale) or UDim2.new(0, 3 * _G.guiScale, 0.5, -10 * _G.guiScale)}):Play()
+        if not skipCallback then
+            callback(isOn)
+        end
+    end
+    
+    _G.VisualSetters[enabledKey] = setVisual
+    
+    clickBtn.MouseButton1Click:Connect(function()
+        isOn = not isOn
+        _G.Enabled[enabledKey] = isOn
+        setVisual(isOn)
+        _G.playSound("rbxassetid://6895079813", 0.4, 1)
+    end)
+    
+    return row
+end
+
+function _G.createSlider(parent, yPos, labelText, minVal, maxVal, valueKey, callback)
+    local container = Instance.new("Frame", parent)
+    container.Size = UDim2.new(1, -10 * _G.guiScale, 0, 56 * _G.guiScale)
+    container.Position = UDim2.new(0, 5 * _G.guiScale, 0, yPos * _G.guiScale)
+    container.BackgroundTransparency = 1
+    container.BorderSizePixel = 0
+    container.ZIndex = 3
+    
+    local label = Instance.new("TextLabel", container)
+    label.Size = UDim2.new(0.6, 0, 0, 20 * _G.guiScale)
+    label.Position = UDim2.new(0, 10 * _G.guiScale, 0, 4 * _G.guiScale)
+    label.BackgroundTransparency = 1
+    label.Text = labelText
+    label.TextColor3 = _G.C.textDim
+    label.Font = Enum.Font.GothamMedium
+    label.TextSize = 12 * _G.guiScale
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.ZIndex = 4
+    
+    local defaultVal = _G.Values[valueKey]
+    
+    local valueInput = Instance.new("TextBox", container)
+    valueInput.Size = UDim2.new(0, 50 * _G.guiScale, 0, 22 * _G.guiScale)
+    valueInput.Position = UDim2.new(1, -58 * _G.guiScale, 0, 2 * _G.guiScale)
+    valueInput.BackgroundColor3 = Color3.fromRGB(20, 15, 30)
+    valueInput.Text = tostring(defaultVal)
+    valueInput.TextColor3 = _G.C.purpleLight
+    valueInput.Font = Enum.Font.GothamBold
+    valueInput.TextSize = 12 * _G.guiScale
+    valueInput.ClearTextOnFocus = false
+    valueInput.ZIndex = 4
+    Instance.new("UICorner", valueInput).CornerRadius = UDim.new(0, 6 * _G.guiScale)
+    
+    local sliderBg = Instance.new("Frame", container)
+    sliderBg.Size = UDim2.new(0.92, 0, 0, 10 * _G.guiScale)
+    sliderBg.Position = UDim2.new(0.04, 0, 0, 32 * _G.guiScale)
+    sliderBg.BackgroundColor3 = Color3.fromRGB(20, 15, 30)
+    sliderBg.ZIndex = 4
+    Instance.new("UICorner", sliderBg).CornerRadius = UDim.new(1, 0)
+    
+    local pct = (defaultVal - minVal) / (maxVal - minVal)
+    
+    local sliderFill = Instance.new("Frame", sliderBg)
+    sliderFill.Size = UDim2.new(pct, 0, 1, 0)
+    sliderFill.BackgroundColor3 = _G.C.purple
+    sliderFill.ZIndex = 5
+    Instance.new("UICorner", sliderFill).CornerRadius = UDim.new(1, 0)
+    
+    local thumb = Instance.new("Frame", sliderBg)
+    thumb.Size = UDim2.new(0, 16 * _G.guiScale, 0, 16 * _G.guiScale)
+    thumb.Position = UDim2.new(pct, -8 * _G.guiScale, 0.5, -8 * _G.guiScale)
+    thumb.BackgroundColor3 = Color3.new(1, 1, 1)
+    thumb.ZIndex = 6
+    Instance.new("UICorner", thumb).CornerRadius = UDim.new(1, 0)
+    
+    local sliderBtn = Instance.new("TextButton", sliderBg)
+    sliderBtn.Size = UDim2.new(1, 0, 3, 0)
+    sliderBtn.Position = UDim2.new(0, 0, -1, 0)
+    sliderBtn.BackgroundTransparency = 1
+    sliderBtn.Text = ""
+    sliderBtn.ZIndex = 7
+    
+    local dragging = false
+    
+    local function updateSlider(rel, skipCallback)
+        rel = math.clamp(rel, 0, 1)
+        sliderFill.Size = UDim2.new(rel, 0, 1, 0)
+        thumb.Position = UDim2.new(rel, -8 * _G.guiScale, 0.5, -8 * _G.guiScale)
+        local val = math.floor(minVal + (maxVal - minVal) * rel)
+        valueInput.Text = tostring(val)
+        _G.Values[valueKey] = val
+        if not skipCallback then
+            callback(val)
+        end
+    end
+    
+    local function setSliderValue(val)
+        val = math.clamp(val, minVal, maxVal)
+        local rel = (val - minVal) / (maxVal - minVal)
+        sliderFill.Size = UDim2.new(rel, 0, 1, 0)
+        thumb.Position = UDim2.new(rel, -8 * _G.guiScale, 0.5, -8 * _G.guiScale)
+        valueInput.Text = tostring(val)
+        _G.Values[valueKey] = val
+    end
+    
+    _G.SliderSetters[valueKey] = setSliderValue
+    
+    sliderBtn.MouseButton1Down:Connect(function() dragging = true end)
+    
+    UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = false
+        end
+    end)
+    
+    UserInputService.InputChanged:Connect(function(input)
+        if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+            updateSlider((input.Position.X - sliderBg.AbsolutePosition.X) / sliderBg.AbsoluteSize.X)
+        end
+    end)
+    
+    valueInput.FocusLost:Connect(function()
+        local n = tonumber(valueInput.Text)
+        if n then
+            n = math.clamp(math.floor(n), minVal, maxVal)
+            valueInput.Text = tostring(n)
+            local r = (n - minVal) / (maxVal - minVal)
+            sliderFill.Size = UDim2.new(r, 0, 1, 0)
+            thumb.Position = UDim2.new(r, -8 * _G.guiScale, 0.5, -8 * _G.guiScale)
+            _G.Values[valueKey] = n
+            callback(n)
+        end
+    end)
+    
+    return container, setSliderValue
+end
+
+-- Create all toggles and sliders
+-- LEFT SIDE
+_G.createToggleWithKey(leftSide, 0, "Speed Boost", "SPEED", "SpeedBoost", function(s)
+    _G.Enabled.SpeedBoost = s
+    if s then _G.startSpeedBoost() else _G.stopSpeedBoost() end
+end)
+
+_G.createSlider(leftSide, 52, "Boost Speed", 1, 100, "BoostSpeed", function(v) _G.Values.BoostSpeed = v end)
+
+_G.createToggle(leftSide, 112, "Anti Ragdoll", "AntiRagdoll", function(s)
+    _G.Enabled.AntiRagdoll = s
+    if s then _G.startAntiRagdoll() else _G.stopAntiRagdoll() end
+end)
+
+_G.createToggleWithKey(leftSide, 164, "Spin Bot", "SPIN", "SpinBot", function(s)
+    _G.Enabled.SpinBot = s
+    if s then _G.startSpinBot() else _G.stopSpinBot() end
+end)
+
+_G.createSlider(leftSide, 216, "Spin Speed", 5, 100, "SpinSpeed", function(v) _G.Values.SpinSpeed = v end)
+
+_G.createToggle(leftSide, 276, "Spam Bat", "SpamBat", function(s)
+    _G.Enabled.SpamBat = s
+    if s then _G.startSpamBat() else _G.stopSpamBat() end
+end)
+
+_G.createToggle(leftSide, 328, "Auto Steal", "AutoSteal", function(s)
+    _G.Enabled.AutoSteal = s
+    if s then _G.startAutoSteal() else _G.stopAutoSteal() end
+end)
+
+_G.createToggleWithKey(leftSide, 380, "Bat Aimbot", "BATAIMBOT", "BatAimbot", function(s)
+    _G.Enabled.BatAimbot = s
+    if s then _G.startBatAimbot() else _G.stopBatAimbot() end
+end, _G.C.danger)
+
+_G.createToggle(leftSide, 432, "Target ESP", "TargetESP", function(s)
+    _G.Enabled.TargetESP = s
+    _G.updateTargetESP()
+end, Color3.fromRGB(255, 100, 100))
+
+_G.createToggle(leftSide, 484, "Speed While Stealing", "SpeedWhileStealing", function(s)
+    _G.Enabled.SpeedWhileStealing = s
+    if s then _G.startSpeedWhileStealing() else _G.stopSpeedWhileStealing() end
+end)
+
+_G.createSlider(leftSide, 536, "Steal Speed", 10, 70, "StealingSpeedValue", function(v) _G.Values.StealingSpeedValue = v end)
+
+_G.createToggleWithKey(leftSide, 596, "Auto Left", "AUTOLEFT", "AutoWalkEnabled", function(s)
+    _G.AutoWalkEnabled = s
+    _G.Enabled.AutoWalkEnabled = s
+    if s then _G.startAutoWalk() else _G.stopAutoWalk() end
+end, Color3.fromRGB(100, 150, 255))
+
+_G.createToggleWithKey(leftSide, 648, "Auto Right", "AUTORIGHT", "AutoRightEnabled", function(s)
+    _G.AutoRightEnabled = s
+    _G.Enabled.AutoRightEnabled = s
+    if s then _G.startAutoRight() else _G.stopAutoRight() end
+end, Color3.fromRGB(100, 220, 180))
+
+_G.createToggle(leftSide, 700, "Unwalk", "Unwalk", function(s)
+    _G.Enabled.Unwalk = s
+    if s then _G.startUnwalk() else _G.stopUnwalk() end
+end)
+
+-- RIGHT SIDE
+_G.createToggleWithKey(rightSide, 0, "Galaxy Mode", "GALAXY", "Galaxy", function(s)
+    _G.Enabled.Galaxy = s
+    if s then _G.startGalaxy() else _G.stopGalaxy() end
+end, Color3.fromRGB(150, 100, 255))
+
+_G.createSlider(rightSide, 52, "Gravity %", 25, 130, "GalaxyGravityPercent", function(v)
+    _G.Values.GalaxyGravityPercent = v
+    if _G.galaxyEnabled then _G.adjustGalaxyJump() end
+end)
+
+_G.createSlider(rightSide, 112, "Hop Power", 10, 80, "HOP_POWER", function(v) _G.Values.HOP_POWER = v end)
+
+_G.createToggle(rightSide, 172, "Galaxy Sky Bright", "GalaxySkyBright", function(s)
+    _G.Enabled.GalaxySkyBright = s
+    if s then _G.enableGalaxySkyBright() else _G.disableGalaxySkyBright() end
+end, Color3.fromRGB(180, 80, 255))
+
+_G.createToggle(rightSide, 224, "Optimizer + XRay", "Optimizer", function(s)
+    _G.Enabled.Optimizer = s
+    if s then _G.enableOptimizer() else _G.disableOptimizer() end
+end)
+
+_G.createToggleWithKey(rightSide, 276, "Flight", "FLIGHT", "Flight", function(s)
+    _G.Enabled.Flight = s
+    if s then _G.startFlight() else _G.stopFlight() end
+end, Color3.fromRGB(100, 255, 200))
+
+_G.createSlider(rightSide, 328, "Flight Speed", 10, 100, "FlightSpeed", function(v) _G.Values.FlightSpeed = v end)
+
+_G.createToggleWithKey(rightSide, 388, "NoClip", "NOCLIP", "NoClip", function(s)
+    _G.Enabled.NoClip = s
+    if s then _G.startNoClip() else _G.stopNoClip() end
+end, Color3.fromRGB(255, 255, 100))
+
+_G.createToggle(rightSide, 440, "Infinite Jump", "InfiniteJump", function(s)
+    _G.Enabled.InfiniteJump = s
+    if s then _G.startInfiniteJump() else _G.stopInfiniteJump() end
+end, Color3.fromRGB(255, 200, 100))
+
+_G.createToggle(rightSide, 492, "Reach", "Reach", function(s)
+    _G.Enabled.Reach = s
+    if s then _G.startReach() else _G.stopReach() end
+end, Color3.fromRGB(255, 150, 50))
+
+_G.createSlider(rightSide, 544, "Reach Distance", 5, 30, "ReachDistance", function(v) _G.Values.ReachDistance = v end)
+
+_G.createToggle(rightSide, 604, "Auto Dodge", "AutoDodge", function(s)
+    _G.Enabled.AutoDodge = s
+    if s then _G.startAutoDodge() else _G.stopAutoDodge() end
+end, Color3.fromRGB(100, 255, 150))
+
+_G.createSlider(rightSide, 656, "Dodge Distance", 3, 20, "DodgeDistance", function(v) _G.Values.DodgeDistance = v end)
+
+-- Save Button
+local SaveBtn = Instance.new("TextButton", rightSide)
+SaveBtn.Size = UDim2.new(1, -10 * _G.guiScale, 0, 50 * _G.guiScale)
+SaveBtn.Position = UDim2.new(0, 5 * _G.guiScale, 0, 720 * _G.guiScale)
+SaveBtn.BackgroundColor3 = _G.C.purple
+SaveBtn.Text = "💾 SAVE CONFIG"
+SaveBtn.TextColor3 = Color3.new(1, 1, 1)
+SaveBtn.Font = Enum.Font.GothamBold
+SaveBtn.TextSize = 15 * _G.guiScale
+SaveBtn.ZIndex = 3
+Instance.new("UICorner", SaveBtn).CornerRadius = UDim.new(0, 12 * _G.guiScale)
+
+SaveBtn.MouseButton1Click:Connect(function()
+    local success = _G.SaveConfig()
+    if success then
+        SaveBtn.Text = "✅ SAVED!"
+        SaveBtn.BackgroundColor3 = _G.C.success
+        _G.ShowNotification("CONFIG", "Settings saved!", 2, _G.C.success)
+    else
+        SaveBtn.Text = "❌ FAILED"
+        SaveBtn.BackgroundColor3 = _G.C.danger
+        _G.ShowNotification("CONFIG", "Failed to save!", 2, _G.C.danger)
+    end
+    task.delay(1.5, function()
+        SaveBtn.Text = "💾 SAVE CONFIG"
+        SaveBtn.BackgroundColor3 = _G.C.purple
+    end)
+    _G.playSound("rbxassetid://6895079813", 0.5, 1)
+end)
+
+-- Apply loaded config
+task.spawn(function()
+    task.wait(3)
+    
+    local c = Player.Character
+    if not c or not c:FindFirstChild("HumanoidRootPart") then
+        c = Player.CharacterAdded:Wait()
+        task.wait(1)
+    end
+    
+    for key, btn in pairs(_G.KeyButtons) do
+        if btn and _G.KEYBINDS[key] then
+            btn.Text = _G.KEYBINDS[key].Name
+        end
+    end
+    
+    for key, setter in pairs(_G.VisualSetters) do
+        if _G.Enabled[key] then
+            setter(true, true)
+        end
+    end
+    
+    for key, setter in pairs(_G.SliderSetters) do
+        if _G.Values[key] then
+            setter(_G.Values[key])
+        end
+    end
+    
+    if _G.Enabled.AntiRagdoll then _G.startAntiRagdoll() end
+    if _G.Enabled.AutoSteal then _G.startAutoSteal() end
+    if _G.Enabled.Optimizer then _G.enableOptimizer() end
+    if _G.Enabled.GalaxySkyBright then _G.enableGalaxySkyBright() end
+    
+    task.wait(0.5)
+    
+    if _G.Enabled.SpeedBoost then _G.startSpeedBoost() end
+    if _G.Enabled.SpinBot then _G.startSpinBot() end
+    if _G.Enabled.SpamBat then _G.startSpamBat() end
+    if _G.Enabled.BatAimbot then _G.startBatAimbot() end
+    if _G.Enabled.Galaxy then _G.startGalaxy() end
+    if _G.Enabled.SpeedWhileStealing then _G.startSpeedWhileStealing() end
+    if _G.Enabled.Unwalk then _G.startUnwalk() end
+    if _G.Enabled.Flight then _G.startFlight() end
+    if _G.Enabled.NoClip then _G.startNoClip() end
+    if _G.Enabled.InfiniteJump then _G.startInfiniteJump() end
+    if _G.Enabled.Reach then _G.startReach() end
+    if _G.Enabled.AutoDodge then _G.startAutoDodge() end
+    if _G.Enabled.AutoWalkEnabled then _G.AutoWalkEnabled = true _G.startAutoWalk() end
+    if _G.Enabled.AutoRightEnabled then _G.AutoRightEnabled = true _G.startAutoRight() end
+    
+    if _G.configLoaded then
+        _G.ShowNotification("22S ULTIMATE", "Config loaded!", 3, _G.C.success)
+    end
+end)
+
+-- Input handling
+_G.guiVisible = true
+
+UserInputService.InputBegan:Connect(function(input, gpe)
+    if gpe then return end
+    
+    if _G.waitingForKeybind and input.KeyCode ~= Enum.KeyCode.Unknown then
+        local k = input.KeyCode
+        _G.KEYBINDS[_G.waitingForKeybind] = k
+        if _G.KeyButtons[_G.waitingForKeybind] then
+            _G.KeyButtons[_G.waitingForKeybind].Text = k.Name
+        end
+        _G.waitingForKeybind = nil
+        _G.playSound("rbxassetid://6895079813", 0.4, 1.5)
+        return
+    end
+    
+    if input.KeyCode == _G.KEYBINDS.TOGGLEGUI then
+        _G.guiVisible = not _G.guiVisible
+        _G.main.Visible = _G.guiVisible
+        _G.statsDisplay.Visible = _G.guiVisible
+        _G.playSound("rbxassetid://6895079813", 0.3, 1)
+        return
+    end
+    
+    if input.KeyCode == Enum.KeyCode.Space then
+        _G.spaceHeld = true
+        return
+    end
+    
+    if input.KeyCode == _G.KEYBINDS.SPEED then
+        _G.Enabled.SpeedBoost = not _G.Enabled.SpeedBoost
+        if _G.VisualSetters.SpeedBoost then _G.VisualSetters.SpeedBoost(_G.Enabled.SpeedBoost) end
+        if _G.Enabled.SpeedBoost then _G.startSpeedBoost() else _G.stopSpeedBoost() end
+    end
+    
+    if input.KeyCode == _G.KEYBINDS.SPIN then
+        _G.Enabled.SpinBot = not _G.Enabled.SpinBot
+        if _G.VisualSetters.SpinBot then _G.VisualSetters.SpinBot(_G.Enabled.SpinBot) end
+        if _G.Enabled.SpinBot then _G.startSpinBot() else _G.stopSpinBot() end
+    end
+    
+    if input.KeyCode == _G.KEYBINDS.GALAXY then
+        _G.Enabled.Galaxy = not _G.Enabled.Galaxy
+        if _G.VisualSetters.Galaxy then _G.VisualSetters.Galaxy(_G.Enabled.Galaxy) end
+        if _G.Enabled.Galaxy then _G.startGalaxy() else _G.stopGalaxy() end
+    end
+    
+    if input.KeyCode == _G.KEYBINDS.BATAIMBOT then
+        _G.Enabled.BatAimbot = not _G.Enabled.BatAimbot
+        if _G.VisualSetters.BatAimbot then _G.VisualSetters.BatAimbot(_G.Enabled.BatAimbot) end
+        if _G.Enabled.BatAimbot then _G.startBatAimbot() else _G.stopBatAimbot() end
+    end
+    
+    if input.KeyCode == _G.KEYBINDS.NUKE then
+        local n = _G.getNearestPlayer()
+        if n then _G.INSTANT_NUKE(n) end
+    end
+    
+    if input.KeyCode == _G.KEYBINDS.AUTOLEFT then
+        _G.AutoWalkEnabled = not _G.AutoWalkEnabled
+        _G.Enabled.AutoWalkEnabled = _G.AutoWalkEnabled
+        if _G.VisualSetters.AutoWalkEnabled then _G.VisualSetters.AutoWalkEnabled(_G.AutoWalkEnabled) end
+        if _G.AutoWalkEnabled then _G.startAutoWalk() else _G.stopAutoWalk() end
+    end
+    
+    if input.KeyCode == _G.KEYBINDS.AUTORIGHT then
+        _G.AutoRightEnabled = not _G.AutoRightEnabled
+        _G.Enabled.AutoRightEnabled = _G.AutoRightEnabled
+        if _G.VisualSetters.AutoRightEnabled then _G.VisualSetters.AutoRightEnabled(_G.AutoRightEnabled) end
+        if _G.AutoRightEnabled then _G.startAutoRight() else _G.stopAutoRight() end
+    end
+    
+    if input.KeyCode == _G.KEYBINDS.FLIGHT then
+        _G.Enabled.Flight = not _G.Enabled.Flight
+        if _G.VisualSetters.Flight then _G.VisualSetters.Flight(_G.Enabled.Flight) end
+        if _G.Enabled.Flight then _G.startFlight() else _G.stopFlight() end
+    end
+    
+    if input.KeyCode == _G.KEYBINDS.NOCLIP then
+        _G.Enabled.NoClip = not _G.Enabled.NoClip
+        if _G.VisualSetters.NoClip then _G.VisualSetters.NoClip(_G.Enabled.NoClip) end
+        if _G.Enabled.NoClip then _G.startNoClip() else _G.stopNoClip() end
+    end
+end)
+
+UserInputService.InputEnded:Connect(function(input, gpe)
+    if input.KeyCode == Enum.KeyCode.Space then
+        _G.spaceHeld = false
+    end
+end)
+
+-- Respawn handling
+Player.CharacterAdded:Connect(function(char)
+    task.wait(2)
+    
+    if _G.Enabled.SpinBot then _G.startSpinBot() end
+    if _G.Enabled.Galaxy then _G.startGalaxy() end
+    if _G.Enabled.SpamBat then _G.startSpamBat() end
+    if _G.Enabled.BatAimbot then _G.startBatAimbot() end
+    if _G.Enabled.Unwalk then _G.startUnwalk() end
+end)
+
+print("[22S] ✅ Part 4/4 COMPLETE! 22S Duels Ultimate is FULLY LOADED!")
+print("[22S] Press " .. _G.KEYBINDS.TOGGLEGUI.Name .. " to toggle GUI")
+print("[22S] Welcome to the ULTIMATE Duels experience! 🚀")
+
+_G.ShowNotification("22S DUELS ULTIMATE", "Fully loaded! Press " .. _G.KEYBINDS.TOGGLEGUI.Name .. " to toggle GUI", 5, Color3.fromRGB(60, 130, 255))
